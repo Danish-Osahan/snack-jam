@@ -81,9 +81,14 @@ export class GameController {
 
   useExtraBay(): boolean {
     if (this.phase !== "playing") return false;
+    if (this.bays.capacity >= this.sand.width) return false;
     const ok = this.booster.use(this.bays);
     if (ok) this.refreshPhase();
     return ok;
+  }
+
+  private extraBayCanHelp(): boolean {
+    return this.booster.canUse() && this.bays.capacity < this.sand.width;
   }
 
   getSnapshot(): PublicSnapshot {
@@ -93,7 +98,7 @@ export class GameController {
       sand: this.sand.toColumns(),
       bayCapacity: this.bays.capacity,
       bayOccupied: this.bays.occupiedCount(),
-      extraBayAvailable: this.booster.canUse(),
+      extraBayAvailable: this.extraBayCanHelp(),
       tutorial: this.level.tutorial,
       gridWidth: this.level.gridWidth,
       gridHeight: this.level.gridHeight,
@@ -131,6 +136,7 @@ export class GameController {
     const anyParkingCanExit = this.trucks.some(
       (t) => t.bayIndex === null && !t.departed && this.parking.canExitToBay(t.id),
     );
+    const canDeploy = anyParkingCanExit && !this.bays.isFull();
     const anyBayCanScoop = this.trucks.some((t) => {
       if (t.departed || t.bayIndex === null) return false;
       const remaining = t.capacity - t.filled;
@@ -138,11 +144,14 @@ export class GameController {
       if (t.bayIndex >= this.sand.width) return false;
       return this.sand.peekBottom(t.bayIndex) === t.color;
     });
+    // Extra Bay helps only when a path-clear truck is blocked by full bays
+    // and the new bay would still map onto a sand column.
+    const canUseExtraBay = this.extraBayCanHelp() && anyParkingCanExit && this.bays.isFull();
     this.phase = evaluatePhase({
       trucks: this.trucks,
-      baysFull: this.bays.isFull(),
-      anyParkingCanExit,
+      canDeploy,
       anyBayCanScoop,
+      canUseExtraBay,
     });
   }
 }

@@ -7,6 +7,7 @@ export class LevelSelectScene extends Phaser.Scene {
   constructor() {
     super("levelSelect");
   }
+
   create() {
     this.add
       .text(GAME_WIDTH / 2, 48, "Levels", {
@@ -16,15 +17,23 @@ export class LevelSelectScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
+    const cols = 2;
+    const startY = 100;
+    const rowH = 44;
+    const colW = GAME_WIDTH / cols;
+
     LEVELS.forEach((level, i) => {
-      const y = 120 + i * 56;
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const x = colW * col + colW / 2;
+      const y = startY + row * rowH;
       const btn = this.add
-        .text(GAME_WIDTH / 2, y, `Level ${level.id}`, {
+        .text(x, y, `Level ${level.id}`, {
           fontFamily: "Arial",
-          fontSize: "22px",
+          fontSize: "18px",
           color: UI.text,
           backgroundColor: "#2d3748",
-          padding: { x: 20, y: 10 },
+          padding: { x: 14, y: 8 },
         })
         .setOrigin(0.5)
         .setInteractive({ useHandCursor: true });

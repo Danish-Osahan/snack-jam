@@ -19,22 +19,36 @@ function t(p: Partial<TruckState> & { id: string }): TruckState {
 describe("evaluatePhase", () => {
   it("wins when every truck departed", () => {
     const trucks = [t({ id: "a", departed: true }), t({ id: "b", departed: true })];
-    expect(evaluatePhase({ trucks, baysFull: true, anyParkingCanExit: false, anyBayCanScoop: false })).toBe(
-      "won",
-    );
+    expect(
+      evaluatePhase({ trucks, canDeploy: false, anyBayCanScoop: false, canUseExtraBay: false }),
+    ).toBe("won");
   });
 
-  it("stays playing when someone can exit", () => {
+  it("stays playing when someone can deploy", () => {
     const trucks = [t({ id: "a" })];
     expect(
-      evaluatePhase({ trucks, baysFull: false, anyParkingCanExit: true, anyBayCanScoop: false }),
+      evaluatePhase({ trucks, canDeploy: true, anyBayCanScoop: false, canUseExtraBay: false }),
     ).toBe("playing");
   });
 
-  it("loses when bays full, nobody can scoop, nobody can exit, trucks remain", () => {
+  it("stays playing when a bay truck can scoop", () => {
+    const trucks = [t({ id: "a", bayIndex: 0 })];
+    expect(
+      evaluatePhase({ trucks, canDeploy: false, anyBayCanScoop: true, canUseExtraBay: false }),
+    ).toBe("playing");
+  });
+
+  it("stays playing when Extra Bay can unblock a deploy", () => {
+    const trucks = [t({ id: "a", bayIndex: 0 }), t({ id: "b" })];
+    expect(
+      evaluatePhase({ trucks, canDeploy: false, anyBayCanScoop: false, canUseExtraBay: true }),
+    ).toBe("playing");
+  });
+
+  it("loses when no deploy, no scoop, Extra Bay cannot help", () => {
     const trucks = [t({ id: "a", bayIndex: 0 }), t({ id: "b", bayIndex: 1 })];
     expect(
-      evaluatePhase({ trucks, baysFull: true, anyParkingCanExit: false, anyBayCanScoop: false }),
+      evaluatePhase({ trucks, canDeploy: false, anyBayCanScoop: false, canUseExtraBay: false }),
     ).toBe("lost");
   });
 });
