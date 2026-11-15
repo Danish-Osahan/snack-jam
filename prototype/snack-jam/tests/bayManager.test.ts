@@ -9,6 +9,13 @@ describe("BayManager", () => {
     expect(bays.tryAssign("t3")).toBe(null);
   });
 
+  it("honors preferIndex when that slot is free", () => {
+    const bays = new BayManager(3);
+    expect(bays.tryAssign("t1", 2)).toBe(2);
+    expect(bays.tryAssign("t2", 2)).toBe(0); // preferred occupied → lowest free
+    expect(bays.isSlotFree(1)).toBe(true);
+  });
+
   it("frees bay on release", () => {
     const bays = new BayManager(1);
     expect(bays.tryAssign("t1")).toBe(0);

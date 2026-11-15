@@ -1,0 +1,13 @@
+{
+  "id": 3,
+  "bays": 2,
+  "gridWidth": 3,
+  "gridHeight": 3,
+  "trucks": [
+    { "x": 0, "y": 2, "facing": "N", "color": "green", "capacity": 1 },
+    { "x": 2, "y": 2, "facing": "N", "color": "red", "capacity": 2 }
+  ],
+  "blockers": [],
+  "sand": { "width": 2, "columns": [["green", "red", "red"], []] },
+  "tutorial": "Bottom color blocks the scoop. Send the green truck to bay 0 first."
+}

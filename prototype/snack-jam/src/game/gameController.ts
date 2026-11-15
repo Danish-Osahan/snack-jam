@@ -59,7 +59,8 @@ export class GameController {
       return { ok: false, reason: "invalid_truck" };
     }
     if (!this.parking.canExitToBay(id)) return { ok: false, reason: "path_blocked" };
-    const bay = this.bays.tryAssign(id);
+    const preferBay = this.preferredBayForColor(truck.color);
+    const bay = this.bays.tryAssign(id, preferBay);
     if (bay === null) return { ok: false, reason: "bays_full" };
 
     truck.bayIndex = bay;
@@ -67,6 +68,15 @@ export class GameController {
     this.autoScoopAll();
     this.refreshPhase();
     return { ok: true };
+  }
+
+  /** Prefer a free bay whose sand column bottom matches the truck color. */
+  private preferredBayForColor(color: TruckState["color"]): number | undefined {
+    for (let i = 0; i < this.bays.capacity; i++) {
+      if (!this.bays.isSlotFree(i)) continue;
+      if (i < this.sand.width && this.sand.peekBottom(i) === color) return i;
+    }
+    return undefined;
   }
 
   useExtraBay(): boolean {

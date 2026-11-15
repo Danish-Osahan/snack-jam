@@ -1,0 +1,13 @@
+{
+  "id": 7,
+  "bays": 1,
+  "gridWidth": 3,
+  "gridHeight": 3,
+  "trucks": [
+    { "x": 0, "y": 2, "facing": "N", "color": "red", "capacity": 2 },
+    { "x": 2, "y": 2, "facing": "N", "color": "blue", "capacity": 2 }
+  ],
+  "blockers": [],
+  "sand": { "width": 2, "columns": [["red", "red"], ["blue", "blue"]] },
+  "tutorial": "Only one bay. Use +Bay once, then clear both."
+}

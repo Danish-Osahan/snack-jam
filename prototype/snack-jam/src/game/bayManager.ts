@@ -17,11 +17,28 @@ export class BayManager {
     return this.occupiedCount() === this.capacity;
   }
 
-  tryAssign(truckId: string): number | null {
+  /**
+   * Assign truck to preferIndex if free, otherwise the lowest free bay.
+   * Preferring a color-matched scoop column keeps multi-column levels solvable.
+   */
+  tryAssign(truckId: string, preferIndex?: number): number | null {
+    if (
+      preferIndex !== undefined &&
+      preferIndex >= 0 &&
+      preferIndex < this.slots.length &&
+      this.slots[preferIndex] === null
+    ) {
+      this.slots[preferIndex] = truckId;
+      return preferIndex;
+    }
     const idx = this.slots.findIndex((s) => s === null);
     if (idx === -1) return null;
     this.slots[idx] = truckId;
     return idx;
+  }
+
+  isSlotFree(index: number): boolean {
+    return index >= 0 && index < this.slots.length && this.slots[index] === null;
   }
 
   release(bayIndex: number): void {
