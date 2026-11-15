@@ -1,0 +1,15 @@
+{
+  "id": 1,
+  "bays": 2,
+  "gridWidth": 3,
+  "gridHeight": 3,
+  "trucks": [
+    { "x": 1, "y": 2, "facing": "N", "color": "red", "capacity": 2 }
+  ],
+  "blockers": [],
+  "sand": {
+    "width": 2,
+    "columns": [["red", "red"], []]
+  },
+  "tutorial": "Tap the red truck. It scoops matching ingredients from the pile."
+}
