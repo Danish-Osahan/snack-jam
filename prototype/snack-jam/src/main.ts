@@ -1,20 +1,10 @@
 import Phaser from "phaser";
 import { GAME_HEIGHT, GAME_WIDTH } from "./config";
-
-class PlaceholderScene extends Phaser.Scene {
-  constructor() {
-    super("placeholder");
-  }
-  create() {
-    this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2, "Snack Jam", {
-        fontFamily: "Arial",
-        fontSize: "32px",
-        color: "#ffffff",
-      })
-      .setOrigin(0.5);
-  }
-}
+import { BootScene } from "./scenes/BootScene";
+import { MenuScene } from "./scenes/MenuScene";
+import { LevelSelectScene } from "./scenes/LevelSelectScene";
+import { GameScene } from "./scenes/GameScene";
+import { ResultScene } from "./scenes/ResultScene";
 
 new Phaser.Game({
   type: Phaser.AUTO,
@@ -26,5 +16,5 @@ new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [PlaceholderScene],
+  scene: [BootScene, MenuScene, LevelSelectScene, GameScene, ResultScene],
 });
