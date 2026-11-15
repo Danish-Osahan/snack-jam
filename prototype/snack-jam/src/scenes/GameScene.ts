@@ -1,13 +1,14 @@
 import Phaser from "phaser";
-import { GAME_WIDTH } from "../config";
-import { UI } from "../colors";
 import { getLevelById } from "../levels";
 import { GameController } from "../game/gameController";
+import { ParkingView } from "../ui/ParkingView";
+import { SandView } from "../ui/SandView";
+import { HudView } from "../ui/HudView";
 
 export class GameScene extends Phaser.Scene {
   private controller!: GameController;
-  private statusText!: Phaser.GameObjects.Text;
   private levelId = 1;
+  private layer?: Phaser.GameObjects.Container;
 
   constructor() {
     super("game");
@@ -19,24 +20,39 @@ export class GameScene extends Phaser.Scene {
   }
 
   create() {
-    this.statusText = this.add
-      .text(GAME_WIDTH / 2, 40, "", {
-        fontFamily: "Arial",
-        fontSize: "16px",
-        color: UI.text,
-        align: "center",
-      })
-      .setOrigin(0.5);
-    this.redraw();
+    this.renderAll();
   }
 
-  private redraw() {
+  private renderAll() {
+    this.layer?.destroy(true);
+    this.layer = this.add.container(0, 0);
     const snap = this.controller.getSnapshot();
-    this.statusText.setText(
-      `Level playing — trucks ${snap.trucks.filter((t) => !t.departed).length} left\n(full UI in next task)`,
-    );
+
+    const hud = new HudView(this).build(snap, {
+      onExtraBay: () => {
+        this.controller.useExtraBay();
+        this.afterAction();
+      },
+      onRetry: () => this.scene.restart({ levelId: this.levelId }),
+    });
+    this.layer.add(hud);
+
+    const parking = new ParkingView(this, 40, 160).build(snap, (id) => {
+      this.controller.tapTruck(id);
+      this.afterAction();
+    });
+    this.layer.add(parking);
+
+    const sand = new SandView(this, 40, 420).build(snap);
+    this.layer.add(sand);
+  }
+
+  private afterAction() {
+    const snap = this.controller.getSnapshot();
     if (snap.phase === "won" || snap.phase === "lost") {
       this.scene.start("result", { phase: snap.phase, levelId: this.levelId });
+      return;
     }
+    this.renderAll();
   }
 }
