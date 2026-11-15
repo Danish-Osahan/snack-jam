@@ -69,10 +69,11 @@ These are the rules the Phaser build must implement so Unity can port 1:1.
 1. Ingredients are cells in a **column-based grid** (like a simplified sand puzzle).  
 2. Each cell has a **color**.  
 3. Every tick / after each player action: unsupported cells **fall down**; same-color cells that touch after settling **merge into thicker stacks** (visual merge; capacity counts by cell units).  
-4. A truck in a bay scoops from a **designated scoop column** adjacent to that bay.  
+4. A truck in a bay scoops from sand column **`bayIndex`** (bay `i` → column `i`).  
 5. Scoop removes up to `truck.capacityRemaining` cells of **matching color** from the **bottom-accessible run** of that color in the scoop column (contiguous same color from the scoop point).  
 6. If the bottom run is the wrong color, that truck **cannot scoop** until the pile changes or the truck leaves (booster / different truck).  
-7. Merged stacks are still counted as individual capacity units for filling.
+7. Merged stacks are still counted as individual capacity units for filling.  
+8. **Bay assignment (approved prototype rule):** when a truck deploys, assign the lowest free bay whose sand column bottom matches the truck color; otherwise the lowest free bay.
 
 **Open tuning knobs (data, not code forks):** fall speed feel, merge visual only vs gameplay merge, capacity sizes (2/3/4), bay count per level.
 
