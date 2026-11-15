@@ -1,0 +1,5 @@
+{
+  "levelId": 1,
+  "actions": [{ "type": "tap", "truckId": "truck-0" }],
+  "expectPhase": "won"
+}
