@@ -4,8 +4,11 @@ import { getLevelById, LEVELS } from "../src/levels";
 import type { LevelDef } from "../src/game/types";
 
 describe("authored levels load", () => {
-  it("loads levels 1-8 without throw", () => {
-    expect(LEVELS.length).toBeGreaterThanOrEqual(8);
+  it("has 15 levels", () => {
+    expect(LEVELS).toHaveLength(15);
+  });
+
+  it("loads levels 1-15 without throw", () => {
     for (const l of LEVELS) {
       expect(getLevelById(l.id).id).toBe(l.id);
     }
@@ -37,8 +40,8 @@ describe("known clears", () => {
 });
 
 describe("BFS solvability", () => {
-  it("levels 1-8 each have a winning action sequence", () => {
-    for (let id = 1; id <= 8; id++) {
+  it("levels 1-15 each have a winning action sequence", () => {
+    for (let id = 1; id <= 15; id++) {
       expect(findWin(getLevelById(id)), `level ${id} unsolvable`).not.toBeNull();
     }
   });

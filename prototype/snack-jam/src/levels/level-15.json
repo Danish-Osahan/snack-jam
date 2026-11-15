@@ -1,0 +1,27 @@
+{
+  "id": 15,
+  "bays": 3,
+  "gridWidth": 5,
+  "gridHeight": 4,
+  "trucks": [
+    { "x": 0, "y": 3, "facing": "N", "color": "red", "capacity": 3 },
+    { "x": 0, "y": 2, "facing": "N", "color": "blue", "capacity": 2 },
+    { "x": 2, "y": 3, "facing": "N", "color": "green", "capacity": 2 },
+    { "x": 3, "y": 3, "facing": "N", "color": "yellow", "capacity": 2 },
+    { "x": 4, "y": 3, "facing": "N", "color": "purple", "capacity": 1 }
+  ],
+  "blockers": [
+    { "x": 1, "y": 1 },
+    { "x": 1, "y": 2 }
+  ],
+  "sand": {
+    "width": 4,
+    "columns": [
+      ["blue", "blue", "red", "red", "red"],
+      ["green", "green"],
+      ["yellow", "yellow"],
+      ["purple"]
+    ]
+  },
+  "tutorial": null
+}
