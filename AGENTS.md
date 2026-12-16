@@ -40,11 +40,13 @@ src/game/      Pure rules. No Phaser imports. Fully unit-tested.
   bayManager.ts      Bay slots
   winLose.ts         Phase: playing / won / lost
   levelLoader.ts     Validates level JSON
+  crowd.ts           Customer queue, tips and mood. Scores only, never decides win/lose
 src/levels/    level-NN.json + index.ts
 src/scenes/    Phaser scenes: Boot → Menu → LevelSelect → Game
 src/ui/        BoardView.ts (board drawing + animation), kit.ts (label, button, scene setup)
                sfx.ts (synthesised sound + vibration; no audio files yet)
                sandGrains.ts (falling-sand silo simulation, view only)
+               CrowdView.ts (animated customers: orders, reactions; lives outside the redrawn layer)
 scripts/       levels.ts: level generator + difficulty report (run with `npm run levels`)
 tests/         One test file per rules module, level solvability + bands, golden replay
 ```

@@ -311,6 +311,57 @@ The prototype was built so this is a contained change:
 
 Not planned for v1: multiplayer, battle pass, lives/energy system. An energy system conflicts with the "fair" position.
 
+### 8.4 Retention rules (agreed 2026-12-16)
+
+Theme is **Street Food Festival** (screen preview: https://claude.ai/artifact/XdNnymDou49AkwQEhaKKtE). Core feeling: boredom plus the itch for a small, tidy win. Core action: play one level. Goal is habit-forming but fair.
+
+| Step | Rule | Build |
+|---|---|---|
+| 1. Trigger | Notification copy names a reward, never guilt: "Your Night Market crowd is lining up: 3 trucks waiting", "Today's daily puzzle is ready", "Your Lanterns stall is 1 level away". Opt-in, max 1/day, timed to the player's usual play hours. Ask permission after the first win, never at launch | `src/services/notifications.ts` (store phase) |
+| 2. One tap | Play continues the next unbeaten level: 1 tap from Home. Biggest button, bottom, thumb reach. Streak counts after one level or the daily puzzle | Home, `save` module |
+| 3. Defaults | First launch drops straight into level 1, no menu. Sound, music, vibration and colour-blind shapes default on | Boot / Home |
+| 4. Variable reward | The reward is the festival growing. Coins vary per win; occasional surprise-customer tip; a mystery crate every few levels (paint, decoration, truck); bigger payouts on hard levels | Win card, save |
+| 5. No dead ends | Win: biggest button is Next level. Lose: Undo first. After the last level: daily puzzle, tap-count replays of hard levels, countdown to the next pack. Never an "it's over" screen | Win, Lose, level end |
+| 6. Stored value | Everything persists: progress, festival stalls, truck garage, stats, streak, daily history. Local save first, cloud save in the store build | `save` module |
+
+Lines we do not cross: guilt notifications; paid randomness (crates come from play only, never bought); selling streak protection or punishing a lost streak; auto-starting a level without a tap; rigged near-misses to sell boosters.
+
+Prototype gaps found on 2026-12-16: nothing is saved (a refresh loses progress); Play takes 3 taps; the last level ends on "All levels done".
+
+### 8.5 Theme v3: kitchen, not sand (agreed 2026-12-16)
+
+The rules stay the same. Only the fiction and the art change. Sand silos become **serving stands of dishes** and the lot becomes a festival picnic cloth.
+
+| Rules term (code) | Player-facing name | Look |
+|---|---|---|
+| Silo | Stand | Stepped serving stand; front step is served first |
+| Unit / layer of a colour | Dish | Coloured plate: red pizza, green salad, blue blueberry pie, yellow burger, purple ube donut |
+| Spill | Chef's shuffle | A chef moves the back dish to a stand 2+ dishes shorter |
+| Hidden layer | Covered dish | Silver lid, revealed at the front step (Winter Fair) |
+| Truck | Food truck | One shape per dish (`truck3`): pizza oven van, salad pickup, retro pie van, burger diner, donut parlour. Same five in every level so players learn them; variety comes from length (1 or 2 cells), paint skins from the Garage, and chapter extras. |
+| Bay | Serving tray | Wooden tray in front of the stands |
+
+People matter as much as the board: customers queue and react (cheer, wave, eat, impatient, sad), and chefs work the stands. Art lives in `art/blender/snackjam_v2.py` (`dish`, `tiered_stand`, `person2`, `market`). 
+**Crowd (built in the prototype, 2026-12-16; `src/game/crowd.ts`, `src/ui/CrowdView.ts`).** One customer per truck, queued in a fixed per-level order (seeded by level id). The front customer shows their order. Every truck that drives off serves one customer:
+- If it's the front customer's order (a match), the tip is 2 + mood and mood goes up 1. At full mood (5) tips double: the "festival rush".
+- Otherwise the first customer who ordered that dish is served for a tip of 1, the skipped front customer grumbles, and mood drops 1.
+
+The crowd never changes win or lose, so the solver and level generator are unaffected. It is an optional skill layer for players who want high tips. Undo rewinds it. Reactions: idle bob, gasp on a blocked tap, jump and hearts on a match, hands on hips when skipped, fidgeting after 7 s idle, and cheering or sad at the end.
+
+Retention ideas shown on the preview canvas (2026-12-16):
+- Play goes straight to the board in one tap; the Level intro only appears when a level brings something new.
+- The gameplay header shows crowd mood and tips plus a mystery-crate counter.
+- A gold VIP customer sometimes asks for triple tips.
+- The win screen shows variable tips, opens a crate every few levels, shows progress to the next stall, has a big "Next level" button with the next level's name, and a default-on "ping me for tomorrow's special" toggle.
+
+**VIP food critic (built in the prototype, 2026-12-16).** Levels with 5+ trucks hide one VIP in the queue, at a fixed spot per level (3rd to 5th in line). The VIP wears gold with a beret and shades, has a spinning star overhead and a gold "x3" order bubble that shows before they reach the front, so players can plan. If the VIP's order is served while they're at the front, the tip is tripled, with confetti and a screen shake. Skipping them while they're at the front costs 2 mood instead of 1.
+
+People v4 (`person3` in `art/blender/snackjam_v2.py`, renders `people_v4.png` and `reactions_v4.png`): tapered torsos, outfits, hands with thumbs, noses, iris colours, body types (kid, tall, round, elder), accessories, and the VIP critic.
+
+Order bubbles show every visible customer's dish as a rendered picture (`art/blender/renders/dish_*.png`, copied to `prototype/snack-jam/public/dishes/`); the front one is bigger with a NEXT tag. When the last order is served, a few customers walk back in to cheer. Lifetime tips are kept in localStorage until the real save system exists.
+
+Hints follow orders: `hintLine` in `solver.ts` runs an order-aware search (it tries moves that serve the front customer first, with a VIP counting triple) next to the plain search, and keeps whichever line earns more tips. Across all 30 levels the order-aware search alone gets 115 front-of-queue serves against 106, and 844 tips against 737. It's greedy, not an optimal-tips search.
+
 ---
 
 ## 9. Roadmap

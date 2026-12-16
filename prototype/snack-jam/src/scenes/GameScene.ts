@@ -3,8 +3,18 @@ import { GAME_HEIGHT, GAME_WIDTH } from "../config";
 import { INGREDIENT, UI } from "../colors";
 import { LEVELS, getLevelById } from "../levels";
 import { GameController } from "../game/gameController";
-import { solve } from "../game/solver";
+import { hintLine } from "../game/solver";
 import { BoardView } from "../ui/BoardView";
+import { CrowdView } from "../ui/CrowdView";
+import { replayCrowd, serve, startCrowd, type CrowdState } from "../game/crowd";
+
+/** Lifetime tips, kept on this device. ponytail: localStorage until the real save system exists. */
+function addTips(n: number): number {
+  const total = Number(localStorage.getItem("snackjam.tips") ?? 0) + n;
+  localStorage.setItem("snackjam.tips", String(total));
+  return total;
+}
+import type { IngredientColor } from "../game/types";
 import { button, label, setupScene } from "../ui/kit";
 import { sfx } from "../ui/sfx";
 
@@ -19,6 +29,12 @@ export class GameScene extends Phaser.Scene {
   private layer?: Phaser.GameObjects.Container;
   private board?: BoardView;
   private busy = false;
+  private crowd?: CrowdView;
+  private tipsTotal = 0;
+  private crowdStart!: CrowdState;
+  private crowdState!: CrowdState;
+  /** Colours of the trucks each accepted action sent off, so undo can rewind the crowd. */
+  private departures: IngredientColor[][] = [];
 
   constructor() {
     super("game");
@@ -30,11 +46,32 @@ export class GameScene extends Phaser.Scene {
     this.busy = false;
     this.layer = undefined;
     this.board = undefined;
+    this.crowd = undefined;
+    const level = getLevelById(data.levelId);
+    this.crowdStart = this.crowdState = startCrowd(level.trucks.map((t) => t.color), data.levelId);
+    this.departures = [];
   }
 
   create() {
     setupScene(this, 326);
+    this.makeCrowd();
     this.draw();
+  }
+
+  /** Crowd sits beside the serving trays; rebuilt when the tray row changes width. */
+  private makeCrowd() {
+    this.crowd?.destroy();
+    const snap = this.controller.getSnapshot();
+    const slots = snap.bayCapacity + (snap.extraBayAvailable ? 1 : 0);
+    const step = Math.min(66, (GAME_WIDTH - 20) / slots);
+    const half = ((slots - 1) / 2) * step + 28;
+    // Lot geometry mirrors BoardView: GRID_TOP 446, cell capped by 344x296.
+    const cell = Math.min(56, 344 / snap.gridWidth, 296 / snap.gridHeight);
+    this.crowd = new CrowdView(this, this.crowdState, {
+      plazaTop: 446 + snap.gridHeight * cell + 2,
+      plazaBottom: 770,
+      bays: { left: GAME_WIDTH / 2 - half, right: GAME_WIDTH / 2 + half },
+    });
   }
 
   private draw() {
@@ -45,7 +82,7 @@ export class GameScene extends Phaser.Scene {
     layer.add(button(this, 36, 40, 44, 40, "‹", UI.neutral, () => this.scene.start("levelSelect"), 26));
     layer.add(label(this, GAME_WIDTH / 2, 40, `Level ${this.levelId}`, 24));
     if (snap.band === "hard") {
-      layer.add(label(this, GAME_WIDTH - 44, 40, "HARD", 13, UI.white, { backgroundColor: "#d7263d", padding: { x: 8, y: 4 } }));
+      layer.add(label(this, 98, 40, "HARD", 13, UI.white, { backgroundColor: "#d7263d", padding: { x: 8, y: 4 } }));
     }
     if (snap.tutorial) {
       layer.add(
@@ -59,7 +96,11 @@ export class GameScene extends Phaser.Scene {
     this.board = new BoardView(this, snap, {
       onTapTruck: (id) => void this.tapTruck(id),
       onExtraBay: () => {
-        if (!this.busy && this.controller.useExtraBay()) this.draw();
+        if (!this.busy && this.controller.useExtraBay()) {
+          this.departures.push([]);
+          this.makeCrowd();
+          this.draw();
+        }
       },
     }, this.board?.sims);
     layer.add(this.board.root);
@@ -82,23 +123,40 @@ export class GameScene extends Phaser.Scene {
     const res = this.controller.tapTruck(id);
     if (!res.ok) {
       this.board?.reject(id);
+      this.crowd?.gasp();
       this.toast(REASON[res.reason ?? ""] ?? "Can't move");
       return;
     }
+    const color = (truckId: string) => this.controller.getSnapshot().trucks.find((t) => t.id === truckId)!.color;
+    const gone = res.events.filter((e) => e.type === "depart").map((e) => color(e.truckId));
+    this.departures.push(gone);
     this.busy = true;
     await this.board?.play(res.events);
     this.busy = false;
+    gone.forEach((c, i) => {
+      const { state, result } = serve(this.crowdState, c);
+      this.crowdState = state;
+      this.time.delayedCall(i * 260, () => void this.crowd?.serve(state, result));
+    });
+    const phase = this.controller.getSnapshot().phase;
+    if (phase === "won") this.tipsTotal = addTips(this.crowdState.tips);
     this.draw();
+    if (phase === "won") this.time.delayedCall(gone.length * 260 + 500, () => this.crowd?.celebrate());
+    if (phase === "lost") this.crowd?.mourn();
   }
 
   private undo() {
-    if (!this.busy && this.controller.undo()) this.draw();
+    if (this.busy || !this.controller.undo()) return;
+    this.departures.pop();
+    this.crowdState = replayCrowd(this.crowdStart, this.departures.flat());
+    this.crowd?.reset(this.crowdState);
+    this.draw();
   }
 
   /** Show the next tap of a booster-free solution, or say that this position has none. */
   private hint() {
     if (this.busy) return;
-    const taps = solve(this.controller, 60_000);
+    const taps = hintLine(this.controller, this.crowdState);
     if (taps && taps.length > 0) this.board?.hint(taps[0]);
     else this.toast("No way out from here. Undo a move.");
   }
@@ -124,7 +182,7 @@ export class GameScene extends Phaser.Scene {
     const card = this.add.container(cx, 400, [
       g,
       label(this, 0, -72, won ? "Cleared!" : "Jam locked", 34),
-      label(this, 0, -34, won ? "Every order filled." : "No truck can park.", 15, UI.inkSoft),
+      label(this, 0, -34, won ? `Tips +${this.crowdState.tips}  ·  Total ${this.tipsTotal}` : "No truck can park.", 15, UI.inkSoft),
       won
         ? next
           ? button(this, 0, 24, 220, 54, "Next level", UI.accent, () =>

@@ -5,7 +5,7 @@ import { MenuScene } from "./scenes/MenuScene";
 import { LevelSelectScene } from "./scenes/LevelSelectScene";
 import { GameScene } from "./scenes/GameScene";
 
-new Phaser.Game({
+const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: "game",
   width: GAME_WIDTH * RES,
@@ -17,3 +17,6 @@ new Phaser.Game({
   },
   scene: [BootScene, MenuScene, LevelSelectScene, GameScene],
 });
+
+// Dev-only handle for debugging from the browser console.
+if (import.meta.env.DEV) (window as unknown as { game: Phaser.Game }).game = game;

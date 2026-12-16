@@ -3,6 +3,7 @@ Snack Jam 3D assets, built from code. Style test: food truck (any color, 1 or 2 
 
 Run from the repo root:
     blender --background --python art/blender/snackjam_assets.py
+    blender --background --python art/blender/snackjam_assets.py -- sprites   # one part only
 
 Writes preview renders to art/blender/renders/ and .glb models to art/blender/export/.
 
@@ -400,9 +401,36 @@ def models():
     export(silo(), os.path.join(EXPORT, "silo.glb"))
 
 
+def sprites():
+    """Transparent 3/4 renders of single assets, for UI mockups and store art."""
+    jobs = [(f"truck_{c}", lambda c=c: truck(c, 1)) for c in COLORS]
+    jobs += [("truck_blue_long", lambda: truck("blue", 2)),
+             ("silo", lambda: silo(sand=["purple", "red", "red", "yellow", "yellow", "green", "green", "blue"]))]
+    for name, build in jobs:
+        clear()
+        stage()
+        bpy.context.scene.render.film_transparent = True
+        o = build()
+        long = name == "truck_blue_long"
+        if name == "silo":
+            o.location.z = -0.6
+            camera((3.2, -3.4, 2.6), (math.radians(72), 0, math.radians(43)), ortho=3.8)
+        else:
+            o.location.y = -0.5 if long else 0
+            camera((2.2, -2.4, 1.9), (math.radians(62), 0, math.radians(42)), ortho=2.6 if long else 1.9)
+        render(os.path.join(RENDERS, f"sprite_{name}.png"), 600, 600)
+
+
 if __name__ == "__main__":
     os.makedirs(RENDERS, exist_ok=True)
     os.makedirs(EXPORT, exist_ok=True)
-    hero()
-    game_view()
-    models()
+    import sys
+    only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if not only or "hero" in only:
+        hero()
+    if not only or "game" in only:
+        game_view()
+    if not only or "models" in only:
+        models()
+    if not only or "sprites" in only:
+        sprites()
