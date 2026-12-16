@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { GAME_WIDTH } from "../config";
 import { UI } from "../colors";
 import { LEVELS } from "../levels";
+import { button, label, setupScene } from "../ui/kit";
 
 export class LevelSelectScene extends Phaser.Scene {
   constructor() {
@@ -9,35 +10,19 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   create() {
-    this.add
-      .text(GAME_WIDTH / 2, 48, "Levels", {
-        fontFamily: "Arial",
-        fontSize: "28px",
-        color: UI.text,
-      })
-      .setOrigin(0.5);
+    setupScene(this);
+    label(this, GAME_WIDTH / 2, 84, "Levels", 34);
 
-    const cols = 2;
-    const startY = 100;
-    const rowH = 44;
-    const colW = GAME_WIDTH / cols;
-
+    const cols = 5;
+    const tile = 58;
+    const gap = 12;
+    const startX = (GAME_WIDTH - (cols * tile + (cols - 1) * gap)) / 2 + tile / 2;
     LEVELS.forEach((level, i) => {
-      const col = i % cols;
-      const row = Math.floor(i / cols);
-      const x = colW * col + colW / 2;
-      const y = startY + row * rowH;
-      const btn = this.add
-        .text(x, y, `Level ${level.id}`, {
-          fontFamily: "Arial",
-          fontSize: "18px",
-          color: UI.text,
-          backgroundColor: "#2d3748",
-          padding: { x: 14, y: 8 },
-        })
-        .setOrigin(0.5)
-        .setInteractive({ useHandCursor: true });
-      btn.on("pointerup", () => this.scene.start("game", { levelId: level.id }));
+      const x = startX + (i % cols) * (tile + gap);
+      const y = 170 + Math.floor(i / cols) * (tile + gap);
+      const fill = level.band === "hard" ? 0xd7263d : UI.accent;
+      button(this, x, y, tile, tile, String(level.id), fill, () => this.scene.start("game", { levelId: level.id }), 22);
     });
+    label(this, GAME_WIDTH / 2, 170 + 6 * (tile + gap) + 4, "Red levels are hard.", 14, UI.inkSoft);
   }
 }

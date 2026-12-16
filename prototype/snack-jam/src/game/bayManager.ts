@@ -46,6 +46,12 @@ export class BayManager {
     this.slots[bayIndex] = null;
   }
 
+  clone(): BayManager {
+    const b = new BayManager(0);
+    b.slots = [...this.slots];
+    return b;
+  }
+
   addBay(): void {
     this.slots.push(null);
   }

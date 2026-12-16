@@ -1,38 +1,31 @@
 import Phaser from "phaser";
 import { GAME_HEIGHT, GAME_WIDTH } from "../config";
 import { UI } from "../colors";
+import { makeTruck } from "../ui/BoardView";
+import { button, label, setupScene } from "../ui/kit";
 
 export class MenuScene extends Phaser.Scene {
   constructor() {
     super("menu");
   }
   create() {
-    this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT * 0.35, "Snack Jam", {
-        fontFamily: "Arial",
-        fontSize: "42px",
-        color: UI.text,
-      })
-      .setOrigin(0.5);
-    this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT * 0.45, "Food trucks × sandfall scoop", {
-        fontFamily: "Arial",
-        fontSize: "16px",
-        color: "#a0aec0",
-      })
-      .setOrigin(0.5);
+    setupScene(this, GAME_HEIGHT * 0.52);
+    label(this, GAME_WIDTH / 2, 230, "Snack Jam", 54);
+    label(this, GAME_WIDTH / 2, 284, "Park the trucks. Fill the orders.", 16, UI.inkSoft);
 
-    const play = this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT * 0.6, "Play", {
-        fontFamily: "Arial",
-        fontSize: "28px",
-        color: UI.text,
-        backgroundColor: "#ff6b35",
-        padding: { x: 24, y: 12 },
-      })
-      .setOrigin(0.5)
-      .setInteractive({ useHandCursor: true });
+    (["red", "yellow", "green", "blue"] as const).forEach((color, i) => {
+      const truck = makeTruck(this, 90 + i * 70, 520, color, i + 1, 4).setScale(1.25);
+      this.tweens.add({
+        targets: truck,
+        y: 512,
+        duration: 700,
+        delay: i * 140,
+        yoyo: true,
+        repeat: -1,
+        ease: "Sine.easeInOut",
+      });
+    });
 
-    play.on("pointerup", () => this.scene.start("levelSelect"));
+    button(this, GAME_WIDTH / 2, 660, 200, 64, "Play", UI.accent, () => this.scene.start("levelSelect"), 28);
   }
 }

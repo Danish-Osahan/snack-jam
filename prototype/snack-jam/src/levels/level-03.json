@@ -1,13 +1,27 @@
 {
+  "schema": 2,
   "id": 3,
-  "bays": 2,
+  "band": "tutorial",
+  "bays": 3,
   "gridWidth": 3,
   "gridHeight": 3,
   "trucks": [
-    { "x": 0, "y": 2, "facing": "N", "color": "green", "capacity": 1 },
-    { "x": 2, "y": 2, "facing": "N", "color": "red", "capacity": 2 }
+    { "x": 2, "y": 0, "facing": "N", "color": "green", "capacity": 4 },
+    { "x": 1, "y": 1, "facing": "N", "color": "red", "capacity": 3 },
+    { "x": 0, "y": 1, "facing": "N", "color": "red", "capacity": 4 },
+    { "x": 0, "y": 0, "facing": "N", "color": "blue", "capacity": 4 }
   ],
   "blockers": [],
-  "sand": { "width": 2, "columns": [["green", "red", "red"], []] },
-  "tutorial": "Bottom color blocks the scoop. Send the green truck to bay 0 first."
+  "sand": {
+    "width": 2,
+    "columns": [
+      ["blue", "blue", "blue", "blue", "green", "green"],
+      ["red", "green", "green", "red", "red", "red", "red", "red", "red"]
+    ]
+  },
+  "tutorial": null,
+  "meta": {
+    "source": "generated",
+    "seed": 30000
+  }
 }

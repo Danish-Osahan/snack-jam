@@ -1,7 +1,7 @@
 # Design: Food Truck Sandfall Jam
 
 **Date:** 2026-11-15  
-**Status:** Approved  
+**Status:** Approved, then partly superseded on 2026-11-16 by `docs/MASTER_PLAN.md`: the rules in §5, the bay rule in §5.4/§5.8 and the Unity-first route in §8/§13 no longer apply.  
 **Working title:** TBD (candidates: *Snack Jam*, *Food Truck Fever*, *Bite Queue*, *Truck & Scoop*)
 
 ---

@@ -6,6 +6,19 @@ import { scoopFromColumn } from "./scoop";
 import { evaluatePhase } from "./winLose";
 import type { GamePhase, LevelDef, TruckState } from "./types";
 
+/** What happened during one accepted tap, in order. Views animate these; rules do not depend on them. */
+export interface GameEvent {
+  type: "park" | "scoop" | "depart";
+  truckId: string;
+  bay: number;
+  /** Pile scooped from; only meaningful for "scoop". */
+  pile: number;
+  /** Cells taken; only meaningful for "scoop". */
+  count: number;
+}
+
+const EXTRA_BAY = "+bay";
+
 export interface PublicSnapshot {
   phase: GamePhase;
   trucks: TruckState[];
@@ -13,12 +26,20 @@ export interface PublicSnapshot {
   bayCapacity: number;
   bayOccupied: number;
   extraBayAvailable: boolean;
+  canUndo: boolean;
   tutorial: string | null;
+  band: string | null;
   gridWidth: number;
   gridHeight: number;
   blockers: { x: number; y: number }[];
 }
 
+/**
+ * Rules v2 (docs/MASTER_PLAN.md §3):
+ * - Bays are a shared buffer; a parked truck scoops its color from the bottom of ANY pile.
+ * - A truck leaves the lot by driving straight along its facing off any grid edge.
+ * - Lost when no truck can be deployed and Extra Bay cannot change that.
+ */
 export class GameController {
   private level: LevelDef;
   private trucks: TruckState[];
@@ -27,6 +48,8 @@ export class GameController {
   private sand: SandSim;
   private booster: ExtraBayBooster;
   private phase: GamePhase = "playing";
+  /** Accepted actions (truck ids or EXTRA_BAY), replayed by undo(). */
+  private history: string[] = [];
 
   private constructor(level: LevelDef) {
     this.level = level;
@@ -37,6 +60,7 @@ export class GameController {
       facing: t.facing,
       color: t.color,
       capacity: t.capacity,
+      length: t.length ?? 1,
       filled: 0,
       bayIndex: null,
       departed: false,
@@ -52,43 +76,84 @@ export class GameController {
     return new GameController(level);
   }
 
-  tapTruck(id: string): { ok: boolean; reason?: string } {
-    if (this.phase !== "playing") return { ok: false, reason: "not_playing" };
+  /** Independent copy, for search (solver, hints). */
+  clone(): GameController {
+    const c = Object.create(GameController.prototype) as GameController;
+    Object.assign(c, this);
+    c.trucks = this.trucks.map((t) => ({ ...t }));
+    c.parking = this.parking.clone();
+    c.bays = this.bays.clone();
+    c.sand = this.sand.clone();
+    c.booster = this.booster.clone();
+    c.history = [...this.history];
+    return c;
+  }
+
+  get currentPhase(): GamePhase {
+    return this.phase;
+  }
+
+  /** Truck ids a tap would accept right now. */
+  legalTaps(): string[] {
+    if (this.phase !== "playing" || this.bays.isFull()) return [];
+    return this.parking.movable();
+  }
+
+  /** Compact identity of the position, for search de-duplication. */
+  stateKey(): string {
+    const trucks = this.trucks
+      .map((t) => (t.departed ? "D" : t.bayIndex === null ? "P" : `B${t.bayIndex}.${t.filled}`))
+      .join(",");
+    const sand = this.sand
+      .toColumns()
+      .map((c) => c.map((x) => x[0]).join(""))
+      .join("|");
+    return `${trucks}/${this.bays.capacity}/${sand}`;
+  }
+
+  tapTruck(id: string): { ok: boolean; reason?: string; events: GameEvent[] } {
+    const events: GameEvent[] = [];
+    const fail = (reason: string) => ({ ok: false, reason, events });
+    if (this.phase !== "playing") return fail("not_playing");
     const truck = this.trucks.find((t) => t.id === id);
-    if (!truck || truck.departed || truck.bayIndex !== null) {
-      return { ok: false, reason: "invalid_truck" };
-    }
-    if (!this.parking.canExitToBay(id)) return { ok: false, reason: "path_blocked" };
-    const preferBay = this.preferredBayForColor(truck.color);
-    const bay = this.bays.tryAssign(id, preferBay);
-    if (bay === null) return { ok: false, reason: "bays_full" };
+    if (!truck || truck.departed || truck.bayIndex !== null) return fail("invalid_truck");
+    if (!this.parking.canExitToBay(id)) return fail("path_blocked");
+    const bay = this.bays.tryAssign(id);
+    if (bay === null) return fail("bays_full");
 
     truck.bayIndex = bay;
     this.parking.removeTruck(id);
-    this.autoScoopAll();
+    events.push({ type: "park", truckId: id, bay, pile: -1, count: 0 });
+    this.scoopAll(events);
     this.refreshPhase();
-    return { ok: true };
+    this.history.push(id);
+    return { ok: true, events };
   }
 
-  /** Prefer a free bay whose sand column bottom matches the truck color. */
-  private preferredBayForColor(color: TruckState["color"]): number | undefined {
-    for (let i = 0; i < this.bays.capacity; i++) {
-      if (!this.bays.isSlotFree(i)) continue;
-      if (i < this.sand.width && this.sand.peekBottom(i) === color) return i;
+  /**
+   * Step back one accepted action, including out of a lost state.
+   * Rules are deterministic, so replaying the history is the whole implementation.
+   */
+  undo(): boolean {
+    if (this.history.length === 0) return false;
+    const fresh = new GameController(this.level);
+    for (const action of this.history.slice(0, -1)) {
+      if (action === EXTRA_BAY) fresh.useExtraBay();
+      else fresh.tapTruck(action);
     }
-    return undefined;
+    Object.assign(this, fresh);
+    return true;
   }
 
+  /** Once per level: one more bay. */
   useExtraBay(): boolean {
     if (this.phase !== "playing") return false;
-    if (this.bays.capacity >= this.sand.width) return false;
     const ok = this.booster.use(this.bays);
-    if (ok) this.refreshPhase();
+    if (ok) {
+      this.refreshPhase();
+      this.history.push(EXTRA_BAY);
+    }
     return ok;
-  }
-
-  private extraBayCanHelp(): boolean {
-    return this.booster.canUse() && this.bays.capacity < this.sand.width;
   }
 
   getSnapshot(): PublicSnapshot {
@@ -98,60 +163,53 @@ export class GameController {
       sand: this.sand.toColumns(),
       bayCapacity: this.bays.capacity,
       bayOccupied: this.bays.occupiedCount(),
-      extraBayAvailable: this.extraBayCanHelp(),
+      extraBayAvailable: this.booster.canUse(),
+      canUndo: this.history.length > 0,
       tutorial: this.level.tutorial,
+      band: this.level.band ?? null,
       gridWidth: this.level.gridWidth,
       gridHeight: this.level.gridHeight,
       blockers: [...this.level.blockers],
     };
   }
 
-  private autoScoopAll(): void {
+  /**
+   * Repeat until nothing changes: each parked truck, in bay order, takes its color
+   * from pile bottoms left to right; a full truck departs and frees its bay.
+   */
+  private scoopAll(events: GameEvent[]): void {
     let progressed = true;
     while (progressed) {
       progressed = false;
-      for (const truck of this.trucks) {
-        if (truck.departed || truck.bayIndex === null) continue;
-        const remaining = truck.capacity - truck.filled;
-        if (remaining <= 0) continue;
-        const column = truck.bayIndex; // bay i → column i
-        if (column >= this.sand.width) continue;
-        const { scooped } = scoopFromColumn(this.sand, column, truck.color, remaining);
-        if (scooped > 0) {
-          truck.filled += scooped;
-          progressed = true;
+      for (const { bayIndex, truckId } of this.bays.listOccupied()) {
+        const truck = this.trucks.find((t) => t.id === truckId)!;
+        for (let pile = 0; pile < this.sand.width && truck.filled < truck.capacity; pile++) {
+          const { scooped } = scoopFromColumn(this.sand, pile, truck.color, truck.capacity - truck.filled);
+          if (scooped > 0) {
+            truck.filled += scooped;
+            events.push({ type: "scoop", truckId, bay: bayIndex, pile, count: scooped });
+            progressed = true;
+          }
         }
         if (truck.filled >= truck.capacity) {
-          this.bays.release(truck.bayIndex);
+          this.bays.release(bayIndex);
           truck.bayIndex = null;
           truck.departed = true;
+          events.push({ type: "depart", truckId, bay: bayIndex, pile: -1, count: 0 });
           progressed = true;
         }
       }
-      this.sand.settle();
     }
   }
 
   private refreshPhase(): void {
-    const anyParkingCanExit = this.trucks.some(
-      (t) => t.bayIndex === null && !t.departed && this.parking.canExitToBay(t.id),
-    );
-    const canDeploy = anyParkingCanExit && !this.bays.isFull();
-    const anyBayCanScoop = this.trucks.some((t) => {
-      if (t.departed || t.bayIndex === null) return false;
-      const remaining = t.capacity - t.filled;
-      if (remaining <= 0) return false;
-      if (t.bayIndex >= this.sand.width) return false;
-      return this.sand.peekBottom(t.bayIndex) === t.color;
-    });
-    // Extra Bay helps only when a path-clear truck is blocked by full bays
-    // and the new bay would still map onto a sand column.
-    const canUseExtraBay = this.extraBayCanHelp() && anyParkingCanExit && this.bays.isFull();
+    const anyCanExit = this.parking.movable().length > 0;
     this.phase = evaluatePhase({
       trucks: this.trucks,
-      canDeploy,
-      anyBayCanScoop,
-      canUseExtraBay,
+      canDeploy: anyCanExit && !this.bays.isFull(),
+      // scoopAll runs to a fixed point, so a parked truck never has a scoop pending.
+      anyBayCanScoop: false,
+      canUseExtraBay: this.booster.canUse() && anyCanExit && this.bays.isFull(),
     });
   }
 }

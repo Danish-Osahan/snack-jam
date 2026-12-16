@@ -7,6 +7,8 @@ export interface TruckDef {
   facing: Facing;
   color: IngredientColor;
   capacity: number;
+  /** Cells occupied along the facing axis. (x, y) is the front; the body trails behind. Default 1. */
+  length?: 1 | 2;
 }
 
 export interface SandDef {
@@ -24,6 +26,8 @@ export interface LevelDef {
   blockers: { x: number; y: number }[];
   sand: SandDef;
   tutorial: string | null;
+  /** Difficulty band assigned by the generator. Display only. */
+  band?: string;
 }
 
 export interface TruckState {
@@ -33,6 +37,7 @@ export interface TruckState {
   facing: Facing;
   color: IngredientColor;
   capacity: number;
+  length: 1 | 2;
   filled: number;
   bayIndex: number | null;
   departed: boolean;

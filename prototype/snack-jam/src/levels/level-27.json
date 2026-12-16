@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": 27,
+  "band": "medium",
+  "bays": 4,
+  "gridWidth": 6,
+  "gridHeight": 5,
+  "trucks": [
+    { "x": 5, "y": 0, "facing": "N", "color": "red", "capacity": 4, "length": 2 },
+    { "x": 0, "y": 0, "facing": "N", "color": "blue", "capacity": 2 },
+    { "x": 2, "y": 4, "facing": "N", "color": "red", "capacity": 3 },
+    { "x": 2, "y": 0, "facing": "N", "color": "blue", "capacity": 2 },
+    { "x": 2, "y": 2, "facing": "N", "color": "green", "capacity": 6, "length": 2 },
+    { "x": 4, "y": 1, "facing": "N", "color": "green", "capacity": 4 },
+    { "x": 4, "y": 0, "facing": "N", "color": "purple", "capacity": 4 },
+    { "x": 2, "y": 1, "facing": "N", "color": "yellow", "capacity": 3 },
+    { "x": 0, "y": 1, "facing": "N", "color": "yellow", "capacity": 2 },
+    { "x": 0, "y": 2, "facing": "S", "color": "red", "capacity": 4 },
+    { "x": 1, "y": 2, "facing": "W", "color": "purple", "capacity": 4 },
+    { "x": 5, "y": 4, "facing": "E", "color": "blue", "capacity": 2 }
+  ],
+  "blockers": [
+    { "x": 3, "y": 0 },
+    { "x": 1, "y": 3 }
+  ],
+  "sand": {
+    "width": 5,
+    "columns": [
+      ["red", "red", "red", "yellow", "green", "green", "green", "green", "green", "green"],
+      ["blue", "blue", "blue", "yellow"],
+      ["red", "red", "red", "purple", "purple", "purple", "purple"],
+      ["green", "green", "green", "green", "purple", "purple", "purple", "red", "blue"],
+      ["red", "red", "red", "blue", "blue", "yellow", "yellow", "yellow", "purple", "red"]
+    ]
+  },
+  "tutorial": null,
+  "meta": {
+    "source": "generated",
+    "seed": 270016
+  }
+}

@@ -1,13 +1,24 @@
 {
+  "schema": 2,
   "id": 2,
+  "band": "tutorial",
   "bays": 2,
   "gridWidth": 3,
   "gridHeight": 3,
   "trucks": [
     { "x": 0, "y": 2, "facing": "N", "color": "blue", "capacity": 2 },
-    { "x": 2, "y": 2, "facing": "N", "color": "red", "capacity": 1 }
+    { "x": 2, "y": 2, "facing": "N", "color": "red", "capacity": 3 }
   ],
   "blockers": [],
-  "sand": { "width": 2, "columns": [["blue", "blue"], ["red"]] },
-  "tutorial": "Clear both trucks. Match bay columns: bay 0 scoops column 0."
+  "sand": {
+    "width": 2,
+    "columns": [
+      ["blue", "blue", "red"],
+      ["red", "red"]
+    ]
+  },
+  "tutorial": "A parked truck takes its color from the bottom of any pile.",
+  "meta": {
+    "source": "hand"
+  }
 }

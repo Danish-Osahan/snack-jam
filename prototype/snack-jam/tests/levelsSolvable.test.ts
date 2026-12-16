@@ -1,104 +1,34 @@
 import { describe, expect, it } from "vitest";
+import { randomWinRate } from "../src/game/difficulty";
 import { GameController } from "../src/game/gameController";
-import { getLevelById, LEVELS } from "../src/levels";
-import type { LevelDef } from "../src/game/types";
+import { solve } from "../src/game/solver";
+import { LEVELS } from "../src/levels";
 
-describe("authored levels load", () => {
-  it("has 15 levels", () => {
-    expect(LEVELS).toHaveLength(15);
+/** Random-play win rate each band must stay inside (generous: guards the curve, not exact tuning). */
+const BAND_LIMITS: Record<string, [number, number]> = {
+  tutorial: [0.45, 1],
+  easy: [0.3, 0.9],
+  medium: [0.08, 0.55],
+  hard: [0.005, 0.2],
+};
+
+describe("levels", () => {
+  it("has 30 levels numbered 1..30", () => {
+    expect(LEVELS.map((l) => l.id)).toEqual(Array.from({ length: 30 }, (_, i) => i + 1));
   });
 
-  it("loads levels 1-15 without throw", () => {
-    for (const l of LEVELS) {
-      expect(getLevelById(l.id).id).toBe(l.id);
-    }
-  });
-});
-
-describe("known clears", () => {
-  it("level 1", () => {
-    const c = GameController.fromLevel(getLevelById(1));
-    expect(c.tapTruck("truck-0").ok).toBe(true);
-    expect(c.getSnapshot().phase).toBe("won");
+  it.each(LEVELS.map((l) => [l.id, l] as const))("level %i is solvable without boosters", (_, level) => {
+    const taps = solve(GameController.fromLevel(level));
+    expect(taps).not.toBeNull();
+    const c = GameController.fromLevel(level);
+    for (const id of taps!) expect(c.tapTruck(id).ok).toBe(true);
+    expect(c.currentPhase).toBe("won");
   });
 
-  it("level 7 needs extra bay", () => {
-    const c = GameController.fromLevel(getLevelById(7));
-    expect(c.tapTruck("truck-0").ok).toBe(true);
-    // Without +Bay, blue would be forced onto bay 0 (empty) and soft-lock.
-    expect(c.useExtraBay()).toBe(true);
-    expect(c.tapTruck("truck-1").ok).toBe(true);
-    expect(c.getSnapshot().phase).toBe("won");
-  });
-
-  it("level 7 loses if second truck deploys before Extra Bay", () => {
-    const c = GameController.fromLevel(getLevelById(7));
-    expect(c.tapTruck("truck-0").ok).toBe(true);
-    expect(c.tapTruck("truck-1").ok).toBe(true);
-    expect(c.getSnapshot().phase).toBe("lost");
+  it.each(LEVELS.map((l) => [l.id, l] as const))("level %i matches its difficulty band", (_, level) => {
+    const [lo, hi] = BAND_LIMITS[level.band ?? ""];
+    const rate = randomWinRate(level, 400, 99);
+    expect(rate).toBeGreaterThanOrEqual(lo);
+    expect(rate).toBeLessThanOrEqual(hi);
   });
 });
-
-describe("BFS solvability", () => {
-  it("levels 1-15 each have a winning action sequence", () => {
-    for (let id = 1; id <= 15; id++) {
-      expect(findWin(getLevelById(id)), `level ${id} unsolvable`).not.toBeNull();
-    }
-  });
-});
-
-type Action = string; // truck id or "EXTRA_BAY"
-
-function findWin(level: LevelDef): Action[] | null {
-  const queue: Action[][] = [[]];
-  const seen = new Set<string>([snapKey(replay(level, []))]);
-
-  while (queue.length > 0) {
-    const actions = queue.shift()!;
-    const c = replay(level, actions);
-    const snap = c.getSnapshot();
-    if (snap.phase === "won") return actions;
-    if (snap.phase !== "playing") continue;
-
-    const candidates: Action[] = [];
-    if (snap.extraBayAvailable) candidates.push("EXTRA_BAY");
-    for (const t of snap.trucks) {
-      if (!t.departed && t.bayIndex === null) candidates.push(t.id);
-    }
-
-    for (const action of candidates) {
-      const next = [...actions, action];
-      const state = replay(level, next);
-      const key = snapKey(state);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      queue.push(next);
-    }
-  }
-  return null;
-}
-
-function replay(level: LevelDef, actions: Action[]): GameController {
-  const c = GameController.fromLevel(level);
-  for (const a of actions) {
-    if (a === "EXTRA_BAY") c.useExtraBay();
-    else c.tapTruck(a);
-  }
-  return c;
-}
-
-function snapKey(c: GameController): string {
-  const s = c.getSnapshot();
-  return JSON.stringify({
-    phase: s.phase,
-    bayCapacity: s.bayCapacity,
-    extraBayAvailable: s.extraBayAvailable,
-    trucks: s.trucks.map((t) => ({
-      id: t.id,
-      filled: t.filled,
-      bayIndex: t.bayIndex,
-      departed: t.departed,
-    })),
-    sand: s.sand,
-  });
-}

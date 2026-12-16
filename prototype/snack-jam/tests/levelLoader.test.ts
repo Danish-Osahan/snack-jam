@@ -6,34 +6,35 @@ describe("loadLevel", () => {
   it("accepts level 01", () => {
     const level = loadLevel(level01);
     expect(level.id).toBe(1);
-    expect(level.sand.width).toBe(2);
+    expect(level.sand.width).toBe(1);
+    expect(level.band).toBe("tutorial");
   });
 
   it("rejects sand width mismatch", () => {
-    expect(() =>
-      loadLevel({
-        ...level01,
-        sand: { width: 3, columns: [["red"], []] },
-      }),
-    ).toThrow(/sand\.width/);
+    expect(() => loadLevel({ ...level01, sand: { width: 3, columns: [["red"], []] } })).toThrow(/sand\.width/);
   });
 
   it("rejects truck outside grid", () => {
     expect(() =>
-      loadLevel({
-        ...level01,
-        trucks: [{ x: 9, y: 0, facing: "N", color: "red", capacity: 1 }],
-      }),
+      loadLevel({ ...level01, trucks: [{ x: 9, y: 0, facing: "N", color: "red", capacity: 1 }] }),
     ).toThrow(/outside grid/);
   });
 
-  it("rejects sand.width < bays", () => {
+  it("rejects a long truck whose tail leaves the grid", () => {
+    expect(() =>
+      loadLevel({ ...level01, trucks: [{ x: 0, y: 2, facing: "N", color: "red", capacity: 1, length: 2 }] }),
+    ).toThrow(/outside grid/);
+  });
+
+  it("rejects overlapping trucks", () => {
     expect(() =>
       loadLevel({
         ...level01,
-        bays: 3,
-        sand: { width: 2, columns: [["red"], []] },
+        trucks: [
+          { x: 1, y: 0, facing: "N", color: "red", capacity: 1, length: 2 },
+          { x: 1, y: 1, facing: "E", color: "red", capacity: 1 },
+        ],
       }),
-    ).toThrow(/sand\.width must be >= bays/);
+    ).toThrow(/overlaps/);
   });
 });

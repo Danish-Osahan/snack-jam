@@ -1,5 +1,7 @@
 {
+  "schema": 2,
   "id": 1,
+  "band": "tutorial",
   "bays": 2,
   "gridWidth": 3,
   "gridHeight": 3,
@@ -8,8 +10,13 @@
   ],
   "blockers": [],
   "sand": {
-    "width": 2,
-    "columns": [["red", "red"], []]
+    "width": 1,
+    "columns": [
+      ["red", "red"]
+    ]
   },
-  "tutorial": "Tap the red truck. It scoops matching ingredients from the pile."
+  "tutorial": "Tap the truck. It parks in a bay and fills up with its color.",
+  "meta": {
+    "source": "hand"
+  }
 }
