@@ -1,0 +1,79 @@
+{
+  "id": 6,
+  "band": "easy",
+  "bays": 2,
+  "gridWidth": 4,
+  "gridHeight": 3,
+  "trucks": [
+    {
+      "x": 2,
+      "y": 0,
+      "facing": "N",
+      "color": "red",
+      "capacity": 4,
+      "length": 1
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "facing": "N",
+      "color": "green",
+      "capacity": 4,
+      "length": 1
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "facing": "N",
+      "color": "red",
+      "capacity": 2,
+      "length": 1
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "facing": "N",
+      "color": "blue",
+      "capacity": 2,
+      "length": 1
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "facing": "N",
+      "color": "blue",
+      "capacity": 3,
+      "length": 1
+    }
+  ],
+  "blockers": [],
+  "sand": [
+    {
+      "cells": [
+        "green",
+        "green",
+        "green",
+        "red",
+        "red"
+      ]
+    },
+    {
+      "cells": []
+    },
+    {
+      "cells": [
+        "red",
+        "red",
+        "red",
+        "red",
+        "blue",
+        "blue",
+        "blue",
+        "blue",
+        "blue",
+        "green"
+      ]
+    }
+  ],
+  "tutorial": "Stuck with full bays? + Bay opens one more, once per level."
+}

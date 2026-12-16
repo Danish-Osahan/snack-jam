@@ -1,0 +1,183 @@
+{
+  "id": 29,
+  "band": "medium",
+  "bays": 4,
+  "gridWidth": 6,
+  "gridHeight": 5,
+  "trucks": [
+    {
+      "x": 3,
+      "y": 4,
+      "facing": "S",
+      "color": "purple",
+      "capacity": 4,
+      "length": 2
+    },
+    {
+      "x": 5,
+      "y": 3,
+      "facing": "S",
+      "color": "green",
+      "capacity": 4,
+      "length": 2
+    },
+    {
+      "x": 1,
+      "y": 4,
+      "facing": "W",
+      "color": "red",
+      "capacity": 3,
+      "length": 1
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "facing": "E",
+      "color": "red",
+      "capacity": 6,
+      "length": 2
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "facing": "E",
+      "color": "green",
+      "capacity": 4,
+      "length": 2
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "facing": "E",
+      "color": "blue",
+      "capacity": 4,
+      "length": 2
+    },
+    {
+      "x": 4,
+      "y": 4,
+      "facing": "S",
+      "color": "green",
+      "capacity": 3,
+      "length": 1
+    },
+    {
+      "x": 5,
+      "y": 4,
+      "facing": "W",
+      "color": "purple",
+      "capacity": 3,
+      "length": 1
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "facing": "S",
+      "color": "yellow",
+      "capacity": 4,
+      "length": 1
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "facing": "W",
+      "color": "red",
+      "capacity": 3,
+      "length": 1
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "facing": "E",
+      "color": "blue",
+      "capacity": 2,
+      "length": 1
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "facing": "N",
+      "color": "yellow",
+      "capacity": 4,
+      "length": 2
+    },
+    {
+      "x": 0,
+      "y": 4,
+      "facing": "W",
+      "color": "blue",
+      "capacity": 2,
+      "length": 1
+    }
+  ],
+  "blockers": [],
+  "sand": [
+    {
+      "cells": [
+        "blue",
+        "purple",
+        "purple",
+        "purple",
+        "yellow",
+        "yellow",
+        "yellow",
+        "purple",
+        "purple",
+        "purple"
+      ]
+    },
+    {
+      "cells": [
+        "red",
+        "red",
+        "blue",
+        "blue",
+        "blue",
+        "blue",
+        "green",
+        "green"
+      ]
+    },
+    {
+      "cells": [
+        "blue",
+        "green",
+        "green",
+        "red",
+        "red",
+        "yellow",
+        "yellow",
+        "yellow",
+        "green"
+      ]
+    },
+    {
+      "cells": [
+        "red",
+        "red",
+        "red",
+        "red",
+        "yellow",
+        "blue",
+        "red",
+        "red",
+        "red",
+        "yellow"
+      ]
+    },
+    {
+      "cells": [
+        "purple",
+        "green",
+        "green",
+        "blue",
+        "green",
+        "green",
+        "green",
+        "green",
+        "red"
+      ]
+    }
+  ],
+  "tutorial": ""
+}

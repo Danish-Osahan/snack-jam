@@ -1,0 +1,95 @@
+{
+  "id": 9,
+  "band": "easy",
+  "bays": 3,
+  "gridWidth": 4,
+  "gridHeight": 4,
+  "trucks": [
+    {
+      "x": 1,
+      "y": 0,
+      "facing": "S",
+      "color": "green",
+      "capacity": 4,
+      "length": 1
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "facing": "W",
+      "color": "red",
+      "capacity": 3,
+      "length": 1
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "facing": "N",
+      "color": "blue",
+      "capacity": 4,
+      "length": 1
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "facing": "W",
+      "color": "red",
+      "capacity": 4,
+      "length": 1
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "facing": "S",
+      "color": "green",
+      "capacity": 4,
+      "length": 1
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "facing": "S",
+      "color": "blue",
+      "capacity": 3,
+      "length": 1
+    }
+  ],
+  "blockers": [],
+  "sand": [
+    {
+      "cells": [
+        "blue",
+        "blue",
+        "red",
+        "green",
+        "green",
+        "green",
+        "green"
+      ]
+    },
+    {
+      "cells": [
+        "red",
+        "red",
+        "blue",
+        "blue",
+        "red",
+        "red"
+      ]
+    },
+    {
+      "cells": [
+        "red",
+        "red",
+        "blue",
+        "blue",
+        "blue",
+        "green",
+        "green",
+        "green",
+        "green"
+      ]
+    }
+  ],
+  "tutorial": ""
+}

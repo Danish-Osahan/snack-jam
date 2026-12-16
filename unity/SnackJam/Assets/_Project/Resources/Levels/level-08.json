@@ -1,0 +1,51 @@
+{
+  "id": 8,
+  "band": "tutorial",
+  "bays": 2,
+  "gridWidth": 3,
+  "gridHeight": 3,
+  "trucks": [
+    {
+      "x": 0,
+      "y": 1,
+      "facing": "E",
+      "color": "red",
+      "capacity": 2,
+      "length": 1
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "facing": "N",
+      "color": "blue",
+      "capacity": 2,
+      "length": 1
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "facing": "W",
+      "color": "green",
+      "capacity": 2,
+      "length": 1
+    }
+  ],
+  "blockers": [],
+  "sand": [
+    {
+      "cells": [
+        "blue",
+        "blue",
+        "green"
+      ]
+    },
+    {
+      "cells": [
+        "red",
+        "red",
+        "green"
+      ]
+    }
+  ],
+  "tutorial": "Trucks drive the way they point. Clear the road ahead of them first."
+}

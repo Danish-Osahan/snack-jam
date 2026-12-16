@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "levels": "vite-node scripts/levels.ts"
+    "levels": "vite-node scripts/levels.ts",
+    "export:unity": "vite-node scripts/exportUnity.ts"
   },
   "dependencies": {
     "phaser": "^3.87.0"

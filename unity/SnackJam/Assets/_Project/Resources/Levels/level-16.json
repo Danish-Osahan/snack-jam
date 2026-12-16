@@ -1,0 +1,110 @@
+{
+  "id": 16,
+  "band": "medium",
+  "bays": 3,
+  "gridWidth": 5,
+  "gridHeight": 4,
+  "trucks": [
+    {
+      "x": 3,
+      "y": 2,
+      "facing": "N",
+      "color": "red",
+      "capacity": 3,
+      "length": 1
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "facing": "S",
+      "color": "blue",
+      "capacity": 4,
+      "length": 2
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "facing": "W",
+      "color": "green",
+      "capacity": 5,
+      "length": 2
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "facing": "W",
+      "color": "red",
+      "capacity": 2,
+      "length": 1
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "facing": "N",
+      "color": "green",
+      "capacity": 4,
+      "length": 1
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "facing": "E",
+      "color": "blue",
+      "capacity": 2,
+      "length": 1
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "facing": "E",
+      "color": "yellow",
+      "capacity": 5,
+      "length": 2
+    }
+  ],
+  "blockers": [],
+  "sand": [
+    {
+      "cells": [
+        "red",
+        "blue",
+        "blue",
+        "blue",
+        "blue",
+        "green",
+        "green",
+        "green"
+      ]
+    },
+    {
+      "cells": [
+        "red",
+        "yellow",
+        "yellow",
+        "yellow",
+        "yellow",
+        "yellow",
+        "green",
+        "green"
+      ]
+    },
+    {
+      "cells": [
+        "red",
+        "red",
+        "green",
+        "green",
+        "red",
+        "blue",
+        "blue"
+      ]
+    },
+    {
+      "cells": [
+        "green",
+        "green"
+      ]
+    }
+  ],
+  "tutorial": ""
+}

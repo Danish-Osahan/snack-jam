@@ -1,0 +1,16 @@
+# Unity
+*/Library/
+*/Temp/
+*/Logs/
+*/UserSettings/
+*/obj/
+*/Build/
+*/Builds/
+*/MemoryCaptures/
+*.csproj
+*.sln
+*.slnx
+create.log
+setup.log
+test-results.xml
+test.log

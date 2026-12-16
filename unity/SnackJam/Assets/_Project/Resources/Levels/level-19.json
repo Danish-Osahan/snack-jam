@@ -1,0 +1,138 @@
+{
+  "id": 19,
+  "band": "medium",
+  "bays": 3,
+  "gridWidth": 5,
+  "gridHeight": 5,
+  "trucks": [
+    {
+      "x": 1,
+      "y": 3,
+      "facing": "E",
+      "color": "purple",
+      "capacity": 2,
+      "length": 1
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "facing": "W",
+      "color": "green",
+      "capacity": 6,
+      "length": 2
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "facing": "N",
+      "color": "green",
+      "capacity": 4,
+      "length": 1
+    },
+    {
+      "x": 0,
+      "y": 4,
+      "facing": "S",
+      "color": "blue",
+      "capacity": 2,
+      "length": 1
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "facing": "N",
+      "color": "yellow",
+      "capacity": 4,
+      "length": 1
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "facing": "S",
+      "color": "red",
+      "capacity": 4,
+      "length": 1
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "facing": "E",
+      "color": "yellow",
+      "capacity": 4,
+      "length": 1
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "facing": "S",
+      "color": "blue",
+      "capacity": 3,
+      "length": 1
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "facing": "E",
+      "color": "red",
+      "capacity": 3,
+      "length": 1
+    }
+  ],
+  "blockers": [
+    {
+      "x": 4,
+      "y": 0
+    }
+  ],
+  "sand": [
+    {
+      "cells": [
+        "yellow",
+        "red",
+        "red",
+        "yellow",
+        "yellow",
+        "yellow",
+        "yellow",
+        "red",
+        "red"
+      ]
+    },
+    {
+      "cells": [
+        "blue",
+        "blue",
+        "red",
+        "red",
+        "red"
+      ]
+    },
+    {
+      "cells": [
+        "purple",
+        "purple",
+        "yellow",
+        "yellow",
+        "yellow",
+        "blue",
+        "green",
+        "blue",
+        "blue"
+      ]
+    },
+    {
+      "cells": [
+        "green",
+        "green",
+        "green",
+        "green",
+        "green",
+        "green",
+        "green",
+        "green",
+        "green"
+      ]
+    }
+  ],
+  "tutorial": ""
+}

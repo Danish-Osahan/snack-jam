@@ -1,0 +1,36 @@
+{
+  "id": 4,
+  "band": "tutorial",
+  "bays": 1,
+  "gridWidth": 3,
+  "gridHeight": 3,
+  "trucks": [
+    {
+      "x": 0,
+      "y": 2,
+      "facing": "N",
+      "color": "red",
+      "capacity": 2,
+      "length": 1
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "facing": "N",
+      "color": "green",
+      "capacity": 1,
+      "length": 1
+    }
+  ],
+  "blockers": [],
+  "sand": [
+    {
+      "cells": [
+        "green",
+        "red",
+        "red"
+      ]
+    }
+  ],
+  "tutorial": "Only the bottom of a pile can be taken. Red is buried, so send green first."
+}

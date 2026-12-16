@@ -75,7 +75,7 @@ What we deliberately copy: the core loop, booster economy shape, remove-ads purc
 | # | Decision | Recommendation | Why |
 |---|---|---|---|
 | D1 | Approve Rules v2 (§3) | Yes | The game cannot be made hard under v1 rules |
-| D2 | Route to the stores (§4) | Capacitor wrap of the Phaser game first; Unity only if soft-launch numbers justify it | Weeks instead of months to real retention data. This reverses design spec §13, which listed Capacitor as a non-goal |
+| D2 | Route to the stores (§4) | **Decided 2026-12-16: Unity now** (Unity 6.7 LTS, URP). The web prototype stays as the design lab | The game is going 3D (Blender trucks, stands, people), which the Capacitor/Phaser route cannot carry. Earlier recommendation was Capacitor first |
 | D3 | Final name | Check "Snack Jam" for store and trademark conflicts before art is made | Renaming after assets exist is expensive |
 | D4 | First platform | Android first | Cheaper account, faster review, easier soft launch |
 | D5 | Art style (§7) | 2D pre-rendered sprites with a chunky toy look | Fits Phaser, small download, cheap to produce |
@@ -177,6 +177,16 @@ Costs and policies must be re-verified at submission time; store rules change.
 - [ ] Save data survives app updates; game works fully offline.
 
 ---
+
+### 4.3 Unity project (started 2026-12-16)
+
+- Project: `unity/SnackJam` (Unity 6000.7.0f1, URP, portrait). Code in `Assets/_Project/`.
+- `Scripts/Rules` (`SnackJam.Rules`): the rules engine, crowd, VIP and solver ported to pure C#, no Unity dependency.
+- `Scripts/Game` (`SnackJam.Game`): Unity-side code; for now the level loader.
+- Levels and golden traces come from the web prototype: `npm run export:unity` writes `Resources/Levels/level-NN.json` and `Tests/EditMode/Golden/traces.json`. Edit levels and rules in TypeScript first, re-export, then make the C# match.
+- Parity: the EditMode tests replay a solver win and a seeded random game (illegal taps, undo, extra bay, losses) on all 30 levels and compare every step's events, position, phase and crowd tips with the TypeScript. They also check the solver and hint return identical taps.
+- Run the tests headless: `Unity -batchmode -nographics -projectPath unity/SnackJam -runTests -testPlatform EditMode -testResults unity/test-results.xml`.
+- Not yet installed: the iOS and Android build modules.
 
 ## 5. Levels
 

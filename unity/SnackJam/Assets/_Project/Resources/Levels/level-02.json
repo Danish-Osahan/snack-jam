@@ -1,0 +1,42 @@
+{
+  "id": 2,
+  "band": "tutorial",
+  "bays": 2,
+  "gridWidth": 3,
+  "gridHeight": 3,
+  "trucks": [
+    {
+      "x": 0,
+      "y": 2,
+      "facing": "N",
+      "color": "blue",
+      "capacity": 2,
+      "length": 1
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "facing": "N",
+      "color": "red",
+      "capacity": 3,
+      "length": 1
+    }
+  ],
+  "blockers": [],
+  "sand": [
+    {
+      "cells": [
+        "blue",
+        "blue",
+        "red"
+      ]
+    },
+    {
+      "cells": [
+        "red",
+        "red"
+      ]
+    }
+  ],
+  "tutorial": "A parked truck takes its color from the bottom of any pile."
+}

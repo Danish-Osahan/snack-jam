@@ -27,6 +27,10 @@ npm run build     # tsc --noEmit + vite build
 npm run dev       # http://localhost:5173
 ```
 
+## Unity port
+
+`unity/SnackJam` is the real game (Unity 6.7 LTS). Its rules in `Assets/_Project/Scripts/Rules` must match `src/game/` step for step. After changing rules or levels here, run `npm run export:unity`, then the Unity EditMode tests (see MASTER_PLAN §4.3).
+
 ## Code layout
 
 ```
