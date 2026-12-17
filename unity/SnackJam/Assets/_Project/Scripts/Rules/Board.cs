@@ -9,21 +9,31 @@ namespace SnackJam.Rules
         sealed class Body
         {
             public string Id;
-            public int X, Y, Length;
+            public int X, Y, Length, Frozen;
             public Facing Facing;
         }
+
+        public enum Block { None, Blocked, Frozen, Flooded, Gated }
 
         public readonly int Width, Height;
         readonly HashSet<(int, int)> blockers;
         // A list, not a dictionary: order matters (it is the order the solver tries taps in).
         List<Body> trucks;
+        readonly int tideRows, tidePeriod;
+        readonly List<(int X, int Y, int Opens)> gates;
 
-        public ParkingGrid(int width, int height, IEnumerable<(int X, int Y)> blockers, IEnumerable<TruckState> trucks)
+        /// <summary>Trucks that have left the lot. Snow thaws and the tide turns on this count.</summary>
+        public int Exits { get; private set; }
+
+        public ParkingGrid(int width, int height, IEnumerable<(int X, int Y)> blockers, IEnumerable<TruckState> trucks,
+            int tideRows = 0, int tidePeriod = 0, List<(int X, int Y, int Opens)> gates = null)
         {
+            this.gates = gates ?? new();
             Width = width;
             Height = height;
+            if (tideRows > 0 && tidePeriod > 0) (this.tideRows, this.tidePeriod) = (tideRows, tidePeriod);
             this.blockers = new HashSet<(int, int)>(blockers.Select(b => (b.X, b.Y)));
-            this.trucks = trucks.Select(t => new Body { Id = t.Id, X = t.X, Y = t.Y, Length = t.Length, Facing = t.Facing }).ToList();
+            this.trucks = trucks.Select(t => new Body { Id = t.Id, X = t.X, Y = t.Y, Length = t.Length, Frozen = t.Frozen, Facing = t.Facing }).ToList();
         }
 
         ParkingGrid(ParkingGrid o)
@@ -31,10 +41,25 @@ namespace SnackJam.Rules
             Width = o.Width;
             Height = o.Height;
             blockers = o.blockers; // never mutated
+            gates = o.gates;
             trucks = new List<Body>(o.trucks);
+            (tideRows, tidePeriod, Exits) = (o.tideRows, o.tidePeriod, o.Exits);
         }
 
+        public int TideRows => tideRows;
+
+        /// <summary>Tide is out for the first period exits, in for the next period, and so on.</summary>
+        public bool TideIn => tidePeriod > 0 && Exits / tidePeriod % 2 == 1;
+
+        /// <summary>Exits left until the tide turns, or null with no tide.</summary>
+        public int? TideTurnsIn => tidePeriod > 0 ? tidePeriod - Exits % tidePeriod : null;
+
+        public bool IsFlooded(int x, int y) => TideIn && y >= Height - tideRows;
+
         public ParkingGrid Clone() => new(this);
+
+        /// <summary>A gate is closed until Opens trucks have left the lot.</summary>
+        public bool GateClosed(int x, int y) => gates.Exists(g => g.X == x && g.Y == y && g.Opens > Exits);
 
         public static (int dx, int dy) Delta(Facing f) => f switch
         {
@@ -47,27 +72,35 @@ namespace SnackJam.Rules
         /// <summary>Cells a truck occupies: its front cell, then the body trailing behind.</summary>
         public static IEnumerable<(int x, int y)> Cells(int x, int y, Facing f, int length)
         {
-            yield return (x, y);
-            if (length == 2)
-            {
-                var (dx, dy) = Delta(f);
-                yield return (x - dx, y - dy);
-            }
+            var (dx, dy) = Delta(f);
+            for (var k = 0; k < length; k++) yield return (x - dx * k, y - dy * k);
         }
 
-        public bool CanExit(string id)
+        /// <summary>Why a truck cannot leave right now, or None if it can.</summary>
+        public Block ExitBlock(string id)
         {
             var t = trucks.Find(b => b.Id == id);
-            if (t == null) return false;
+            if (t == null) return Block.Blocked;
+            if (t.Frozen > Exits) return Block.Frozen;
+            if (Cells(t.X, t.Y, t.Facing, t.Length).Any(c => IsFlooded(c.x, c.y))) return Block.Flooded;
             var (dx, dy) = Delta(t.Facing);
             for (int x = t.X + dx, y = t.Y + dy; x >= 0 && y >= 0 && x < Width && y < Height; x += dx, y += dy)
-                if (IsOccupied(x, y, id)) return false;
-            return true;
+            {
+                if (IsFlooded(x, y)) return Block.Flooded;
+                if (GateClosed(x, y)) return Block.Gated;
+                if (IsOccupied(x, y, id)) return Block.Blocked;
+            }
+            return Block.None;
         }
+
+        public bool CanExit(string id) => ExitBlock(id) == Block.None;
 
         public List<string> Movable() => trucks.Where(t => CanExit(t.Id)).Select(t => t.Id).ToList();
 
-        public void Remove(string id) => trucks.RemoveAll(t => t.Id == id);
+        public void Remove(string id)
+        {
+            if (trucks.RemoveAll(t => t.Id == id) > 0) Exits++;
+        }
 
         public bool IsOccupied(int x, int y, string ignoreId = null)
         {

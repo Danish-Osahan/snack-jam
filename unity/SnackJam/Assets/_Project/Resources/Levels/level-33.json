@@ -1,0 +1,257 @@
+{
+  "id": 33,
+  "band": "medium",
+  "bays": 4,
+  "gridWidth": 6,
+  "gridHeight": 9,
+  "trucks": [
+    {
+      "x": 1,
+      "y": 7,
+      "facing": "W",
+      "color": "blue",
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "facing": "N",
+      "color": "yellow",
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "facing": "W",
+      "color": "blue",
+      "capacity": 3,
+      "length": 3,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 2,
+      "y": 5,
+      "facing": "S",
+      "color": "red",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 0,
+      "y": 4,
+      "facing": "W",
+      "color": "green",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 5,
+      "y": 7,
+      "facing": "S",
+      "color": "blue",
+      "capacity": 2,
+      "length": 3,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "facing": "N",
+      "color": "red",
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 4,
+      "y": 6,
+      "facing": "N",
+      "color": "green",
+      "capacity": 2,
+      "length": 3,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 2,
+      "y": 6,
+      "facing": "E",
+      "color": "red",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "facing": "E",
+      "color": "purple",
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "facing": "E",
+      "color": "red",
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "facing": "W",
+      "color": "yellow",
+      "capacity": 3,
+      "length": 3,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 2,
+      "y": 8,
+      "facing": "E",
+      "color": "green",
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "facing": "N",
+      "color": "green",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 3,
+      "y": 8,
+      "facing": "S",
+      "color": "yellow",
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 0,
+      "y": 7,
+      "facing": "S",
+      "color": "purple",
+      "capacity": 3,
+      "length": 3,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "facing": "W",
+      "color": "blue",
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 5,
+      "y": 2,
+      "facing": "N",
+      "color": "purple",
+      "capacity": 2,
+      "length": 3,
+      "frozen": 0,
+      "hidden": false
+    }
+  ],
+  "blockers": [],
+  "sand": [
+    {
+      "cells": [
+        "blue",
+        "blue",
+        "blue",
+        "purple",
+        "purple",
+        "purple",
+        "green",
+        "blue",
+        "purple",
+        "green"
+      ]
+    },
+    {
+      "cells": [
+        "green",
+        "red",
+        "purple",
+        "purple",
+        "yellow",
+        "red",
+        "red"
+      ]
+    },
+    {
+      "cells": [
+        "green",
+        "blue",
+        "yellow",
+        "yellow",
+        "yellow"
+      ]
+    },
+    {
+      "cells": [
+        "blue",
+        "green",
+        "blue",
+        "red"
+      ]
+    },
+    {
+      "cells": [
+        "green",
+        "yellow",
+        "red",
+        "red",
+        "green"
+      ]
+    }
+  ],
+  "tutorial": "",
+  "world": "park",
+  "tide": {
+    "rows": 0,
+    "period": 0
+  },
+  "gates": [
+    {
+      "x": 5,
+      "y": 8,
+      "opens": 2
+    }
+  ],
+  "window": 3
+}

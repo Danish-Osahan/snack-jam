@@ -1,0 +1,45 @@
+{
+  "schema": 2,
+  "id": 40,
+  "world": "park",
+  "band": "medium",
+  "bays": 4,
+  "gridWidth": 6,
+  "gridHeight": 9,
+  "trucks": [
+    { "x": 5, "y": 2, "facing": "E", "color": "red", "capacity": 2, "length": 3 },
+    { "x": 1, "y": 3, "facing": "S", "color": "red", "capacity": 2, "length": 2 },
+    { "x": 0, "y": 5, "facing": "W", "color": "green", "capacity": 1, "length": 2 },
+    { "x": 1, "y": 0, "facing": "N", "color": "purple", "capacity": 2, "length": 2 },
+    { "x": 1, "y": 7, "facing": "W", "color": "blue", "capacity": 1, "length": 2 },
+    { "x": 5, "y": 5, "facing": "N", "color": "purple", "capacity": 2, "length": 3 },
+    { "x": 4, "y": 0, "facing": "W", "color": "blue", "capacity": 1, "length": 2 },
+    { "x": 4, "y": 6, "facing": "N", "color": "green", "capacity": 2, "length": 3, "hidden": true },
+    { "x": 0, "y": 0, "facing": "N", "color": "red", "capacity": 2, "length": 2 },
+    { "x": 2, "y": 6, "facing": "E", "color": "purple", "capacity": 1, "length": 2, "hidden": true },
+    { "x": 4, "y": 5, "facing": "E", "color": "yellow", "capacity": 1, "length": 2 },
+    { "x": 3, "y": 1, "facing": "W", "color": "yellow", "capacity": 2, "length": 3, "hidden": true },
+    { "x": 5, "y": 3, "facing": "E", "color": "blue", "capacity": 3, "length": 3 },
+    { "x": 0, "y": 4, "facing": "W", "color": "yellow", "capacity": 3, "length": 3 },
+    { "x": 1, "y": 8, "facing": "E", "color": "red", "capacity": 2, "length": 2 },
+    { "x": 5, "y": 4, "facing": "E", "color": "green", "capacity": 2, "length": 2 },
+    { "x": 3, "y": 8, "facing": "S", "color": "blue", "capacity": 3, "length": 3 }
+  ],
+  "blockers": [],
+  "sand": {
+    "width": 5,
+    "columns": [
+      ["red", "red", "red"],
+      ["blue", "purple", "blue", "blue", "blue", "yellow", "yellow", "yellow"],
+      ["red", "purple", "red", "red", "yellow", "yellow"],
+      ["purple", "blue", "blue", "blue", "blue", "red"],
+      ["green", "green", "green", "purple", "yellow", "purple", "green", "red", "green"]
+    ]
+  },
+  "tutorial": null,
+  "window": 3,
+  "meta": {
+    "source": "generated",
+    "seed": 400000
+  }
+}

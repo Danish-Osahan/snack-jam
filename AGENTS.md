@@ -67,6 +67,7 @@ tests/         One test file per rules module, level solvability + bands, golden
 8. **Ads, purchases, analytics go behind `src/services/*` modules** with no-op browser implementations (not built yet; see Master Plan §6.4).
 9. **Assets need a row in `assets/MANIFEST.md`** (source, license). Never use assets taken from another game. Never copy another game's levels, names or UI.
 10. Tests first for any rules change. Keep `npm test` and `npm run build` green.
+11. **The canvas design is the visual source of truth.** The Unity game's colours, materials and lighting must match the design renders (`art/blender/renders/`, shown on the canvas design artifact). Design first, then build. After any visual change in Unity, capture the same view (PlayMode captures in `unity/captures/` or the iOS simulator) and compare it side by side with the matching render; fix differences in colour, brightness, contrast and light before calling it done. If the game must differ, change the design first.
 
 ## Current state (2026-11-16)
 

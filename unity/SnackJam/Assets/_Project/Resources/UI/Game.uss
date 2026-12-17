@@ -1,0 +1,143 @@
+/* Game screen HUD. Values are the design's CSS (project/Game.dc.html on the canvas) at its 390 x 844 reference size. */
+.root { flex-grow: 1; -unity-font: resource("Fonts/Nunito-ExtraBold"); color: #2A1E3D; font-size: 13px; }
+.chunk { background-color: #FFFFFF; border-width: 3px; border-bottom-width: 7px; border-color: #2A1E3D; border-radius: 14px; }
+.row { flex-direction: row; align-items: center; }
+.bold { }
+.fredoka, .tag, .mult, .float, .combo, .card .title, .cta { -unity-font: resource("Fonts/Fredoka-Bold"); }
+
+.topbar { position: absolute; top: 14px; left: 14px; right: 14px; }
+.pause { width: 44px; height: 48px; align-items: center; justify-content: center; margin-right: 10px; }
+.icon { background-size: contain; -unity-background-scale-mode: scale-to-fit; }
+.pause .icon { width: 20px; height: 20px; }
+.levelbox { flex-grow: 1; padding: 6px 12px 4px 12px; margin-right: 10px; }
+.levelbox .row { justify-content: space-between; }
+.track { height: 10px; border-radius: 5px; background-color: #EDE6D6; margin-top: 4px; overflow: hidden; }
+.fill { height: 100%; background-color: #3FAE5A; }
+.moodbox { padding: 6px 10px 4px 10px; align-items: flex-end; }
+.pip { width: 11px; height: 10px; margin-left: 3px; }
+.coin { width: 13px; height: 13px; border-radius: 7px; background-color: #FFB703; border-width: 2px; border-color: #2A1E3D; margin-right: 4px; }
+.tips { margin-top: 3px; }
+
+.crate { position: absolute; top: 70px; right: 14px; background-color: #FFE08A; border-width: 2px; border-color: #2A1E3D; border-radius: 12px; padding: 3px 10px 3px 6px; font-size: 12px; }
+.crate .icon { width: 18px; height: 18px; margin-right: 6px; }
+
+.tools { position: absolute; left: 14px; right: 14px; bottom: 18px; }
+.tool { flex-grow: 1; flex-basis: 0; height: 44px; flex-direction: row; align-items: center; justify-content: center; margin-right: 8px; border-bottom-width: 5px; border-radius: 12px; }
+.tool.retry { flex-grow: 0; flex-basis: 48px; width: 48px; margin-right: 0; }
+.tool .icon { width: 20px; height: 20px; margin-right: 5px; }
+.tool.retry .icon { margin-right: 0; }
+.tool .label { font-size: 13px; }
+.tool.off { opacity: 0.45; }
+.badge { position: absolute; top: -10px; right: -6px; background-color: #1F7A78; color: #FFFFFF; font-size: 12px; padding: 1px 8px; border-radius: 10px; border-width: 2px; border-color: #2A1E3D; }
+
+.order { position: absolute; background-color: #FFFFFF; border-width: 2.5px; border-color: #2A1E3D; border-radius: 12px; padding: 1px 3px; }
+.order .dish { width: 26px; height: 26px; }
+.order { margin-top: -8px; }
+.order .tail { position: absolute; left: 50%; margin-left: -5px; bottom: -6px; width: 9px; height: 9px; background-color: #FFFFFF; border-right-width: 2.5px; border-bottom-width: 2.5px; border-color: #2A1E3D; rotate: 45deg; }
+.order.now { border-color: #1F7A78; border-width: 3px; padding: 2px 4px; }
+.order.now .dish { width: 34px; height: 34px; }
+.order.now .tail { border-bottom-width: 3px; border-right-width: 3px; border-color: #1F7A78; }
+.order.gold { background-color: #FFF4C2; border-color: #B8860B; }
+.order.gold .tail { background-color: #FFF4C2; border-color: #B8860B; }
+.tag { position: absolute; top: -11px; left: 10px; background-color: #1F7A78; color: #FFFFFF; font-size: 10px; padding: 0 6px; border-radius: 8px; border-width: 2px; border-color: #2A1E3D; }
+.mult { position: absolute; top: -10px; right: -11px; background-color: #B8860B; color: #FFFFFF; font-size: 11px; padding: 0 5px; border-radius: 8px; border-width: 2px; border-color: #2A1E3D; }
+
+.meter { position: absolute; flex-direction: row; }
+.meter .slot { width: 20px; height: 20px; margin: 0 1px; border-radius: 10px; border-width: 2px; border-color: rgba(42, 30, 61, 0.55); background-color: rgba(255, 255, 255, 0.75); -unity-background-scale-mode: scale-to-fit; }
+.meter .slot.full { background-color: #FFFFFF; border-color: #2A1E3D; }
+
+.float { position: absolute; white-space: nowrap; color: #FFFFFF; font-size: 15px; -unity-text-outline-width: 1.5px; -unity-text-outline-color: #2A1E3D; }
+.combo { position: absolute; left: 0; right: 0; top: 352px; -unity-text-align: middle-center; color: #FFB703; font-size: 26px; -unity-text-outline-width: 2px; -unity-text-outline-color: #2A1E3D; rotate: -4deg; }
+
+.shade { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background-color: rgba(20, 14, 35, 0.55); align-items: center; justify-content: center; }
+.card { width: 300px; padding: 20px; align-items: center; border-radius: 18px; }
+.card .title { font-size: 30px; color: #2A1E3D; }
+.card .sub { font-size: 15px; margin-top: 6px; margin-bottom: 16px; }
+.cta { background-color: #3FAE5A; -unity-text-align: middle-center; color: #FFFFFF; width: 220px; height: 56px; align-items: center; justify-content: center; font-size: 20px; -unity-text-outline-width: 1px; -unity-text-outline-color: #2A1E3D; }
+.tide { position: absolute; background-color: #4FC3D9; color: #FFFFFF; font-size: 12px; padding: 2px 10px; border-radius: 11px; border-width: 2px; border-color: #2A1E3D; }
+.pin { position: absolute; background-color: #FFFFFF; color: #2F6FD6; font-size: 13px; padding: 0 7px; border-radius: 11px; border-width: 2px; border-color: #2A1E3D; }
+.next { position: absolute; flex-direction: row; align-items: center; background-color: #FFFFFF; border-width: 2.5px; border-color: #2A1E3D; border-radius: 12px; padding: 1px 6px 1px 2px; }
+.next .dish { width: 28px; height: 28px; }
+.next .count { font-size: 13px; color: #2A1E3D; }
+.tutorial { position: absolute; left: 24px; right: 24px; background-color: #2A1E3D; color: #FFFFFF; font-size: 14px; padding: 8px 12px; border-radius: 12px; white-space: normal; -unity-text-align: middle-center; }
+.moodbox.sad { background-color: #FFD6D6; }
+.float.sad { color: #FF5A6E; font-size: 22px; }
+.fheart { position: absolute; right: -26px; top: 3px; width: 22px; height: 22px; }
+
+/* Slim HUD: one light top strip and small round tools, so the board gets the screen. */
+.topbar { top: 10px; left: 12px; right: 12px; }
+.topbar .chunk, .topbar .crate { background-color: rgba(255, 255, 255, 0.9); border-width: 2px; border-bottom-width: 3px; border-radius: 11px; }
+.pause { width: 36px; height: 36px; margin-right: 8px; }
+.pause .icon { width: 16px; height: 16px; }
+.levelbox { padding: 3px 10px 3px 10px; margin-right: 8px; font-size: 12px; }
+.track { height: 6px; margin-top: 2px; }
+.moodbox { padding: 3px 8px 2px 8px; font-size: 12px; }
+.pip { width: 9px; height: 8px; margin-left: 2px; }
+.tips { margin-top: 1px; }
+.topbar .crate { position: relative; top: 0; right: 0; margin-left: 8px; height: 36px; padding: 0 8px 0 6px; font-size: 12px; }
+.tools { bottom: 18px; justify-content: center; }
+.tool { flex-grow: 0; flex-basis: auto; width: 50px; height: 50px; margin: 0 12px; border-radius: 25px; border-width: 2px; border-bottom-width: 4px; background-color: rgba(255, 255, 255, 0.82); }
+.tool.retry { flex-basis: auto; width: 50px; margin: 0 12px; }
+.tool .icon { width: 22px; height: 22px; margin-right: 0; }
+.tool .label { display: flex; position: absolute; top: 52px; left: -20px; right: -20px; -unity-text-align: middle-center; font-size: 11px; color: #2A1E3D; -unity-text-outline-width: 0.6px; -unity-text-outline-color: rgba(255, 255, 255, 0.9); }
+.badge { top: -7px; right: -8px; font-size: 10px; padding: 0 5px; border-radius: 8px; }
+.float.love { color: #FF7FA8; font-size: 22px; }
+
+/* Softer HUD to sit with the soft-lit 3D world: thin, see-through outlines instead of thick sticker borders. */
+.topbar .chunk, .topbar .crate { border-color: rgba(42, 30, 61, 0.3); border-width: 1.5px; border-bottom-width: 3px; }
+.tool { border-color: rgba(42, 30, 61, 0.3); border-width: 1.5px; border-bottom-width: 3px; }
+.badge { border-width: 1.5px; border-color: rgba(255, 255, 255, 0.9); }
+
+/* Layout v3: tray numbers painted on the ground, the ghost Extra Bay slot, the serving-window sign. */
+.traynum { position: absolute; color: #FFFFFF; font-size: 13px; -unity-text-outline-width: 1px; -unity-text-outline-color: rgba(42, 30, 61, 0.6); translate: -50% -50%; }
+.ghostplus { position: absolute; color: rgba(42, 30, 61, 0.6); font-size: 26px; translate: -50% -50%; }
+.servesign { position: absolute; background-color: #2A1E3D; color: #FFFFFF; font-size: 11px; padding: 1px 9px; border-radius: 9px; translate: -50% -50%; letter-spacing: 1px; }
+
+/* Pause sheet */
+.cta.alt { background-color: #FFFFFF; color: #2A1E3D; -unity-text-outline-width: 0; margin-top: 10px; }
+.toggles { margin-top: 14px; }
+.toggle { padding: 8px 12px; margin: 0 5px; font-size: 14px; border-radius: 12px; -unity-text-align: middle-center; }
+.toggle.off { opacity: 0.5; }
+.tool.t-undo { background-color: #DCEBFF; }
+.tool.t-hint { background-color: #FFF0B8; }
+.tool.t-bay { background-color: #D6F2DC; }
+.tool.t-retry { background-color: #F1ECF7; }
+.coinfly { position: absolute; width: 16px; height: 16px; border-radius: 8px; background-color: #FFB703; border-width: 2px; border-color: #2A1E3D; translate: -50% -50%; }
+
+/* Win / lose screens, after the canvas Win and Lose artboards. */
+.shade { background-color: rgba(27, 22, 54, 0.72); }
+.shade.won { background-color: rgba(46, 40, 88, 0.94); }
+.endview { position: absolute; left: 0; right: 0; top: 0; bottom: 0; align-items: center; }
+.endview.lose { justify-content: center; }
+.wintitle, .nextmain, .undotext, .losetitle, .statval { -unity-font: resource("Fonts/Fredoka-Bold"); }
+.confetti { position: absolute; width: 10px; height: 16px; border-radius: 2px; }
+.wintitle { margin-top: 110px; font-size: 52px; color: #FFB703; text-shadow: 0 5px 0 #1B1636; -unity-text-align: middle-center; }
+.winsub { font-size: 16px; color: #C9C3EE; margin-top: 2px; -unity-text-align: middle-center; }
+.endcard { width: 358px; margin-top: 70px; padding: 14px; background-color: #FFF3DF; border-radius: 26px; border-width: 3px; border-bottom-width: 7px; border-color: #2A1E3D; }
+.stats { justify-content: space-between; }
+.stat { flex-grow: 1; flex-basis: 0; margin: 0 4px; padding: 8px 4px; background-color: #FFFFFF; border-width: 3px; border-color: #2A1E3D; border-radius: 16px; align-items: center; }
+.statkey { font-size: 11px; letter-spacing: 1px; color: #5B5070; }
+.statval { font-size: 24px; color: #2A1E3D; }
+.cratebox { margin-top: 12px; padding: 8px 12px; background-color: #FFFFFF; border-width: 3px; border-color: #C98B4F; border-radius: 16px; }
+.cratehead { align-items: center; }
+.crateicon { width: 30px; height: 30px; margin-right: 10px; }
+.cratetext { font-size: 15px; color: #2A1E3D; }
+.cratetrack { height: 12px; margin-top: 6px; border-radius: 6px; background-color: #F1E7D2; border-width: 2px; border-color: #2A1E3D; overflow: hidden; }
+.cratefill { height: 100%; background-color: #C9441F; }
+.nextbtn { height: 64px; margin-top: 12px; background-color: #C9441F; border-radius: 20px; align-items: center; justify-content: center; }
+.nextmain { font-size: 24px; color: #FFFFFF; }
+.nextsub { font-size: 13px; color: rgba(255, 255, 255, 0.9); }
+.endbtn { height: 50px; margin-top: 10px; background-color: #FFFFFF; border-radius: 18px; font-size: 17px; color: #2A1E3D; -unity-text-align: middle-center; }
+.losecard { width: 350px; margin-top: 0; padding: 24px 20px 20px; align-items: stretch; }
+.losetitle { font-size: 38px; color: #2A1E3D; -unity-text-align: middle-center; }
+.losesub { font-size: 16px; color: #5B5070; margin-top: 4px; white-space: normal; -unity-text-align: middle-center; }
+.stuck { justify-content: center; margin-top: 14px; }
+.stuckdish { width: 64px; height: 64px; margin: 0 4px; -unity-background-scale-mode: scale-to-fit; }
+.tipbox { margin-top: 14px; padding: 10px 12px; background-color: #FFFFFF; border-width: 3px; border-color: #2A1E3D; border-radius: 14px; align-items: center; }
+.tipicon { width: 22px; height: 22px; margin-right: 10px; flex-shrink: 0; }
+.tiptext { flex-shrink: 1; flex-grow: 1; font-size: 14px; color: #2A1E3D; white-space: normal; }
+.undobtn { height: 58px; margin-top: 18px; background-color: #C9441F; border-radius: 18px; flex-direction: row; align-items: center; justify-content: center; }
+.undoicon { width: 22px; height: 22px; margin-right: 10px; }
+.undotext { font-size: 22px; color: #FFFFFF; }
+.losecard .endbtn { height: 58px; margin-top: 12px; font-size: 22px; -unity-font: resource("Fonts/Fredoka-Bold"); }
+.losefoot { margin-top: 12px; font-size: 13px; color: #5B5070; -unity-text-align: middle-center; }

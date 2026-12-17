@@ -20,6 +20,9 @@ import { sfx } from "../ui/sfx";
 
 const REASON: Record<string, string> = {
   path_blocked: "Path is blocked",
+  snowed_in: "Snowed in! More trucks must leave first",
+  flooded: "The tide is in",
+  gate_closed: "The barrier is down",
   bays_full: "All bays are full",
 };
 

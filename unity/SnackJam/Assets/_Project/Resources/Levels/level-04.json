@@ -2,24 +2,28 @@
   "id": 4,
   "band": "tutorial",
   "bays": 1,
-  "gridWidth": 3,
-  "gridHeight": 3,
+  "gridWidth": 4,
+  "gridHeight": 4,
   "trucks": [
     {
       "x": 0,
-      "y": 2,
+      "y": 1,
       "facing": "N",
       "color": "red",
       "capacity": 2,
-      "length": 1
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
     },
     {
-      "x": 2,
-      "y": 2,
+      "x": 3,
+      "y": 1,
       "facing": "N",
       "color": "green",
       "capacity": 1,
-      "length": 1
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
     }
   ],
   "blockers": [],
@@ -32,5 +36,12 @@
       ]
     }
   ],
-  "tutorial": "Only the bottom of a pile can be taken. Red is buried, so send green first."
+  "tutorial": "Only the bottom of a pile can be taken. Red is buried, so send green first.",
+  "world": "night",
+  "tide": {
+    "rows": 0,
+    "period": 0
+  },
+  "gates": [],
+  "window": 0
 }

@@ -1,7 +1,11 @@
 {
   "name": "SnackJam.Game",
   "rootNamespace": "SnackJam.Game",
-  "references": ["SnackJam.Rules"],
+  "references": [
+    "SnackJam.Rules",
+    "Unity.RenderPipelines.Universal.Runtime",
+    "Unity.RenderPipelines.Core.Runtime"
+  ],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,

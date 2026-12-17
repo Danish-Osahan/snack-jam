@@ -10,6 +10,8 @@ function t(p: Partial<TruckState> & { id: string }): TruckState {
     color: "red",
     capacity: 2,
     length: 1,
+    frozen: 0,
+    hidden: false,
     filled: 0,
     bayIndex: null,
     departed: false,

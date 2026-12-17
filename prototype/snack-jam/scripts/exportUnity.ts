@@ -24,10 +24,14 @@ function unityLevel(l: LevelDef) {
     bays: l.bays,
     gridWidth: l.gridWidth,
     gridHeight: l.gridHeight,
-    trucks: l.trucks.map((t) => ({ ...t, length: t.length ?? 1 })),
+    trucks: l.trucks.map((t) => ({ ...t, length: t.length ?? 1, frozen: t.frozen ?? 0, hidden: t.hidden ?? false })),
     blockers: l.blockers,
     sand: l.sand.columns.map((cells) => ({ cells })),
     tutorial: l.tutorial ?? "",
+    world: l.world ?? "night",
+    tide: l.tide ?? { rows: 0, period: 0 },
+    gates: l.gates ?? [],
+    window: l.window ?? 0,
   };
 }
 
@@ -73,6 +77,7 @@ function record(level: LevelDef, actions: string[]) {
       vip: crowd.vip.map((v) => (v ? 1 : 0)).join(","),
       mood: crowd.mood,
       tips: crowd.tips,
+      hidden: c.getSnapshot().trucks.filter((t) => t.hidden).map((t) => t.id).join(","),
     };
   });
 }

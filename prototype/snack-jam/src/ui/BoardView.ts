@@ -51,12 +51,13 @@ export function makeTruck(
   color: IngredientColor,
   filled: number,
   capacity: number,
-  length: 1 | 2 = 1,
+  length = 1,
+  hidden = false,
 ): Obj {
   const W = 42;
   // Origin is the centre of the front cell; a long truck's body trails behind (+y when facing north).
   const H = 50 + (length - 1) * CELL;
-  const col = INGREDIENT[color];
+  const col = hidden ? 0x9a93a8 : INGREDIENT[color]; // mystery truck: grey tarp until its road is clear
   const g = scene.add.graphics();
   g.fillStyle(0x000000, 0.25).fillRoundedRect(-W / 2 + 2, -20, W, H, 9);
   g.fillStyle(0x20232b);
@@ -102,8 +103,8 @@ const SILO_COLS = 26;
 const DRAIN_PER_TICK = 14;
 
 /** Parked long trucks are shrunk so they fit a bay. */
-const parkedScale = (truck: Obj) => (truck.getData("length") === 2 ? 0.62 : 1);
-const parkedY = (truck: Obj) => (truck.getData("length") === 2 ? BAY_Y - 17 : BAY_Y);
+const parkedScale = (truck: Obj) => (truck.getData("length") >= 2 ? 0.62 : 1);
+const parkedY = (truck: Obj) => (truck.getData("length") >= 2 ? BAY_Y - 17 : BAY_Y);
 
 export class BoardView {
   readonly root: Obj;
@@ -172,7 +173,28 @@ export class BoardView {
         g.fillStyle(UI.slot).fillRoundedRect(left + x * cell + 2, GRID_TOP + y * cell + 2, cell - 4, cell - 4, 7);
       }
     }
+    if (snap.tideRows > 0) {
+      // Beach: the bottom rows are water while the tide is in, a wet band while it is out.
+      const top = GRID_TOP + (snap.gridHeight - snap.tideRows) * cell;
+      g.fillStyle(0x4fc3d9, snap.tideIn ? 0.85 : 0.22).fillRoundedRect(left, top, snap.gridWidth * cell, snap.tideRows * cell, 8);
+      const label = snap.tideIn ? `Tide out in ${snap.tideTurnsIn}` : `Tide in after ${snap.tideTurnsIn}`;
+      this.root.add(
+        scene.add
+          .text(GAME_WIDTH / 2, GRID_TOP + snap.gridHeight * cell + 14, `🌊 ${label}`, { fontSize: "14px", color: "#ffffff" })
+          .setOrigin(0.5, 0),
+      );
+    }
     const k = cell / CELL;
+    for (const gate of snap.gates) {
+      // Park: a striped barrier with how many more trucks must leave; gone once open.
+      const left2 = gate.opens - snap.exits;
+      if (left2 <= 0) continue;
+      const cx = left + gate.x * cell + cell / 2;
+      const cy = GRID_TOP + gate.y * cell + cell / 2;
+      g.fillStyle(0xe8453c).fillRoundedRect(cx - cell * 0.42, cy - 6 * k, cell * 0.84, 12 * k, 4);
+      g.fillStyle(0xffffff).fillRect(cx - 4 * k, cy - 6 * k, 8 * k, 12 * k);
+      this.root.add(scene.add.text(cx, cy - 16 * k, String(left2), { fontSize: `${Math.round(15 * k)}px`, color: "#2a1e3d", fontStyle: "bold" }).setOrigin(0.5));
+    }
     for (const b of snap.blockers) {
       const cx = left + b.x * cell + cell / 2;
       const cy = GRID_TOP + b.y * cell + cell / 2;
@@ -232,11 +254,24 @@ export class BoardView {
           t.filled,
           t.capacity,
           t.length,
+          t.hidden,
         );
         truck.setAngle(ANGLE[t.facing]).setScale(k);
         const body = truck.getData("body") as Phaser.GameObjects.Graphics;
         body.setInteractive({ useHandCursor: true });
         body.on("pointerup", () => handlers.onTapTruck(t.id));
+        const left2 = t.frozen - snap.exits;
+        if (left2 > 0) {
+          // Snow: a white cover and how many more trucks must leave first.
+          const snow = scene.add.graphics();
+          snow.fillStyle(0xffffff, 0.75).fillCircle(0, 0, 15 * k);
+          const n = scene.add.text(0, 0, String(left2), { fontSize: `${Math.round(16 * k)}px`, color: "#2a1e3d", fontStyle: "bold" }).setOrigin(0.5);
+          const front = { x: left + t.x * cell + cell / 2, y: GRID_TOP + t.y * cell + cell / 2 };
+          this.root.add(truck);
+          this.root.add(scene.add.container(front.x, front.y, [snow, n]));
+          this.trucks.set(t.id, truck);
+          continue;
+        }
       }
       this.trucks.set(t.id, truck);
       this.root.add(truck);

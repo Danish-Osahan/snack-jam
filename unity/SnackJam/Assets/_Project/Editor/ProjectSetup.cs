@@ -29,6 +29,14 @@ public static class ProjectSetup
             urp = UniversalRenderPipelineAsset.Create(renderer);
             AssetDatabase.CreateAsset(urp, urpPath);
         }
+        // A renderer made from script has no post-process data, which silently turns off bloom and grading.
+        var rendererData = AssetDatabase.LoadAssetAtPath<UniversalRendererData>($"{Settings}/SnackJamRenderer.asset");
+        if (rendererData.postProcessData == null)
+        {
+            rendererData.postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>(
+                "Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset");
+            EditorUtility.SetDirty(rendererData);
+        }
         GraphicsSettings.defaultRenderPipeline = urp;
         for (var i = 0; i < QualitySettings.names.Length; i++)
         {
@@ -60,8 +68,17 @@ public static class ProjectSetup
             cam.clearFlags = CameraClearFlags.SolidColor;
             EditorSceneManager.SaveScene(scene, MainScene);
         }
+        // The level screen lives on one object in the main scene.
+        var main = EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);
+        if (Object.FindFirstObjectByType<SnackJam.Game.SnackJamGame>() == null)
+        {
+            new GameObject("Game").AddComponent<SnackJam.Game.SnackJamGame>();
+            EditorSceneManager.SaveScene(main);
+        }
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(MainScene, true) };
 
+        // Re-import the models so ModelLook's material fix-ups apply.
+        AssetDatabase.ImportAsset("Assets/_Project/Resources/Models", ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceUpdate);
         AssetDatabase.SaveAssets();
         Debug.Log("[ProjectSetup] done");
     }

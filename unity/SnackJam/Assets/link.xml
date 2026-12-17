@@ -1,0 +1,9 @@
+<!-- Keep types the code only creates indirectly (GameObject.CreatePrimitive adds them), so IL2CPP stripping leaves them in. -->
+<linker>
+  <assembly fullname="UnityEngine.PhysicsModule">
+    <type fullname="UnityEngine.CapsuleCollider" preserve="all"/>
+    <type fullname="UnityEngine.BoxCollider" preserve="all"/>
+    <type fullname="UnityEngine.MeshCollider" preserve="all"/>
+    <type fullname="UnityEngine.SphereCollider" preserve="all"/>
+  </assembly>
+</linker>

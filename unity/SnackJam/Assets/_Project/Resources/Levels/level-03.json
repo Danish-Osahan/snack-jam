@@ -2,67 +2,74 @@
   "id": 3,
   "band": "tutorial",
   "bays": 3,
-  "gridWidth": 3,
-  "gridHeight": 3,
+  "gridWidth": 4,
+  "gridHeight": 5,
   "trucks": [
-    {
-      "x": 2,
-      "y": 0,
-      "facing": "N",
-      "color": "green",
-      "capacity": 4,
-      "length": 1
-    },
     {
       "x": 1,
       "y": 1,
       "facing": "N",
       "color": "red",
-      "capacity": 3,
-      "length": 1
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "facing": "N",
+      "color": "red",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "facing": "N",
+      "color": "green",
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
     },
     {
       "x": 0,
       "y": 1,
       "facing": "N",
-      "color": "red",
-      "capacity": 4,
-      "length": 1
-    },
-    {
-      "x": 0,
-      "y": 0,
-      "facing": "N",
       "color": "blue",
-      "capacity": 4,
-      "length": 1
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
     }
   ],
   "blockers": [],
   "sand": [
     {
       "cells": [
-        "blue",
-        "blue",
-        "blue",
-        "blue",
         "green",
-        "green"
+        "red",
+        "red"
       ]
     },
     {
       "cells": [
         "red",
-        "green",
-        "green",
         "red",
-        "red",
-        "red",
-        "red",
-        "red",
-        "red"
+        "blue",
+        "blue"
       ]
     }
   ],
-  "tutorial": ""
+  "tutorial": "",
+  "world": "night",
+  "tide": {
+    "rows": 0,
+    "period": 0
+  },
+  "gates": [],
+  "window": 0
 }

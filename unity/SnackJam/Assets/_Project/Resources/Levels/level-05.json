@@ -3,75 +3,100 @@
   "band": "easy",
   "bays": 3,
   "gridWidth": 4,
-  "gridHeight": 3,
+  "gridHeight": 6,
   "trucks": [
+    {
+      "x": 0,
+      "y": 1,
+      "facing": "N",
+      "color": "green",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
     {
       "x": 3,
       "y": 0,
       "facing": "N",
+      "color": "blue",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "facing": "N",
       "color": "red",
       "capacity": 2,
-      "length": 1
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
     },
     {
       "x": 2,
       "y": 0,
       "facing": "N",
-      "color": "blue",
+      "color": "red",
       "capacity": 2,
-      "length": 1
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
     },
     {
       "x": 1,
-      "y": 0,
-      "facing": "N",
-      "color": "blue",
-      "capacity": 3,
-      "length": 1
-    },
-    {
-      "x": 3,
-      "y": 1,
+      "y": 3,
       "facing": "N",
       "color": "green",
-      "capacity": 2,
-      "length": 1
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
     },
     {
-      "x": 1,
-      "y": 1,
+      "x": 0,
+      "y": 4,
       "facing": "N",
-      "color": "red",
-      "capacity": 3,
-      "length": 1
+      "color": "blue",
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
     }
   ],
   "blockers": [],
   "sand": [
     {
       "cells": [
+        "red",
+        "red",
         "green",
-        "red",
-        "red",
-        "red",
-        "red",
-        "red",
-        "blue"
-      ]
-    },
-    {
-      "cells": [
-        "blue",
         "blue",
         "blue"
       ]
     },
     {
       "cells": [
-        "blue",
+        "blue"
+      ]
+    },
+    {
+      "cells": [
+        "red",
+        "red",
+        "green",
         "green"
       ]
     }
   ],
-  "tutorial": ""
+  "tutorial": "Only the 3 customers at the counter can be served. A full truck waits in its bay until its customer is there.",
+  "world": "night",
+  "tide": {
+    "rows": 0,
+    "period": 0
+  },
+  "gates": [],
+  "window": 3
 }

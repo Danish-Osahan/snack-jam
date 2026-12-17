@@ -2,24 +2,28 @@
   "id": 2,
   "band": "tutorial",
   "bays": 2,
-  "gridWidth": 3,
-  "gridHeight": 3,
+  "gridWidth": 4,
+  "gridHeight": 4,
   "trucks": [
     {
       "x": 0,
-      "y": 2,
+      "y": 1,
       "facing": "N",
       "color": "blue",
       "capacity": 2,
-      "length": 1
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
     },
     {
-      "x": 2,
-      "y": 2,
+      "x": 3,
+      "y": 1,
       "facing": "N",
       "color": "red",
       "capacity": 3,
-      "length": 1
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
     }
   ],
   "blockers": [],
@@ -38,5 +42,12 @@
       ]
     }
   ],
-  "tutorial": "A parked truck takes its color from the bottom of any pile."
+  "tutorial": "A parked truck takes its color from the bottom of any pile.",
+  "world": "night",
+  "tide": {
+    "rows": 0,
+    "period": 0
+  },
+  "gates": [],
+  "window": 0
 }

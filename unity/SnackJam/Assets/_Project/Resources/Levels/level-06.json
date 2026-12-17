@@ -3,58 +3,75 @@
   "band": "easy",
   "bays": 2,
   "gridWidth": 4,
-  "gridHeight": 3,
+  "gridHeight": 6,
   "trucks": [
     {
       "x": 2,
       "y": 0,
       "facing": "N",
-      "color": "red",
-      "capacity": 4,
-      "length": 1
-    },
-    {
-      "x": 2,
-      "y": 1,
-      "facing": "N",
       "color": "green",
-      "capacity": 4,
-      "length": 1
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
     },
     {
       "x": 0,
-      "y": 1,
+      "y": 0,
       "facing": "N",
-      "color": "red",
-      "capacity": 2,
-      "length": 1
+      "color": "green",
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
     },
     {
       "x": 3,
-      "y": 0,
+      "y": 1,
       "facing": "N",
       "color": "blue",
-      "capacity": 2,
-      "length": 1
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
     },
     {
-      "x": 0,
+      "x": 3,
+      "y": 3,
+      "facing": "N",
+      "color": "red",
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 1,
       "y": 0,
       "facing": "N",
+      "color": "red",
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "facing": "N",
       "color": "blue",
-      "capacity": 3,
-      "length": 1
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
     }
   ],
   "blockers": [],
   "sand": [
     {
       "cells": [
-        "green",
-        "green",
-        "green",
         "red",
-        "red"
+        "green"
       ]
     },
     {
@@ -62,18 +79,19 @@
     },
     {
       "cells": [
+        "blue",
+        "blue",
         "red",
-        "red",
-        "red",
-        "red",
-        "blue",
-        "blue",
-        "blue",
-        "blue",
-        "blue",
         "green"
       ]
     }
   ],
-  "tutorial": "Stuck with full bays? + Bay opens one more, once per level."
+  "tutorial": "Stuck with full bays? + Bay opens one more, once per level.",
+  "world": "night",
+  "tide": {
+    "rows": 0,
+    "period": 0
+  },
+  "gates": [],
+  "window": 3
 }

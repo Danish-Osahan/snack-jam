@@ -14,3 +14,11 @@ create.log
 setup.log
 test-results.xml
 test.log
+probe.log
+capture.log
+captures/
+play-results.xml
+play.log
+build.log
+xcode.log
+/Builds/

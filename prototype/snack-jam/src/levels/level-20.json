@@ -1,35 +1,49 @@
 {
   "schema": 2,
   "id": 20,
+  "world": "beach",
   "band": "hard",
   "bays": 3,
-  "gridWidth": 5,
-  "gridHeight": 5,
+  "gridWidth": 6,
+  "gridHeight": 8,
   "trucks": [
-    { "x": 4, "y": 4, "facing": "E", "color": "purple", "capacity": 2 },
-    { "x": 0, "y": 1, "facing": "W", "color": "blue", "capacity": 6, "length": 2 },
-    { "x": 4, "y": 3, "facing": "S", "color": "green", "capacity": 4 },
-    { "x": 4, "y": 0, "facing": "S", "color": "purple", "capacity": 4 },
-    { "x": 0, "y": 4, "facing": "N", "color": "red", "capacity": 2 },
-    { "x": 3, "y": 1, "facing": "S", "color": "yellow", "capacity": 4, "length": 2 },
-    { "x": 2, "y": 0, "facing": "E", "color": "green", "capacity": 2 },
-    { "x": 0, "y": 0, "facing": "E", "color": "blue", "capacity": 2 },
-    { "x": 4, "y": 2, "facing": "E", "color": "red", "capacity": 5, "length": 2 },
-    { "x": 0, "y": 2, "facing": "W", "color": "yellow", "capacity": 3 }
+    { "x": 4, "y": 7, "facing": "S", "color": "red", "capacity": 2, "length": 2 },
+    { "x": 3, "y": 5, "facing": "W", "color": "purple", "capacity": 2, "length": 2 },
+    { "x": 5, "y": 0, "facing": "E", "color": "green", "capacity": 1, "length": 2 },
+    { "x": 0, "y": 1, "facing": "W", "color": "green", "capacity": 1, "length": 2 },
+    { "x": 3, "y": 3, "facing": "E", "color": "green", "capacity": 2, "length": 2 },
+    { "x": 3, "y": 7, "facing": "S", "color": "blue", "capacity": 2, "length": 2 },
+    { "x": 5, "y": 4, "facing": "E", "color": "purple", "capacity": 1, "length": 2 },
+    { "x": 5, "y": 3, "facing": "E", "color": "red", "capacity": 2, "length": 2 },
+    { "x": 0, "y": 2, "facing": "W", "color": "yellow", "capacity": 1, "length": 2 },
+    { "x": 0, "y": 0, "facing": "W", "color": "blue", "capacity": 1, "length": 2 },
+    { "x": 2, "y": 1, "facing": "N", "color": "blue", "capacity": 2, "length": 2 },
+    { "x": 0, "y": 7, "facing": "W", "color": "yellow", "capacity": 2, "length": 3 },
+    { "x": 2, "y": 4, "facing": "N", "color": "red", "capacity": 3, "length": 3 },
+    { "x": 5, "y": 6, "facing": "S", "color": "purple", "capacity": 2, "length": 2 },
+    { "x": 0, "y": 3, "facing": "N", "color": "red", "capacity": 1, "length": 2 },
+    { "x": 0, "y": 5, "facing": "W", "color": "yellow", "capacity": 2, "length": 2 },
+    { "x": 5, "y": 1, "facing": "N", "color": "blue", "capacity": 1, "length": 2 }
   ],
   "blockers": [],
   "sand": {
-    "width": 4,
+    "width": 5,
     "columns": [
-      ["purple", "red", "red", "red", "red", "red", "red", "yellow", "red"],
-      ["purple", "green", "green", "green", "green"],
-      ["blue", "blue", "blue", "blue", "blue", "blue", "blue", "yellow", "yellow", "blue"],
-      ["green", "green", "purple", "purple", "purple", "purple", "yellow", "yellow", "yellow", "yellow"]
+      ["yellow", "blue", "green", "red", "blue", "purple", "purple"],
+      ["yellow", "yellow", "red", "red", "red", "yellow", "red", "red", "purple"],
+      ["green", "blue", "green", "purple"],
+      ["purple", "yellow", "blue"],
+      ["blue", "blue", "red", "red", "green"]
     ]
   },
   "tutorial": null,
+  "window": 3,
+  "tide": {
+    "rows": 1,
+    "period": 3
+  },
   "meta": {
     "source": "generated",
-    "seed": 200006
+    "seed": 200093
   }
 }

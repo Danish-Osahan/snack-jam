@@ -913,6 +913,92 @@ def truck3(color, cells=1, name=None):
     return root
 
 
+def truck4(color, cells=1, name=None):
+    """Food truck v4: one clean, chunky toy food truck for every dish; its colour and the dish on its roof tell them
+    apart. Sized to fill its parking bay so a full lot reads as a packed puzzle. Cab with windshield and headlights
+    at the front, a cream kitchen box with a serving hatch and striped awning behind, the dish on a roof plate, a
+    white chevron on the cab roof pointing the way it drives. Origin = centre of the front cell on the ground,
+    front toward -Y."""
+    root = empty(name or f"Truck4_{color}_{cells}")
+    c = COLORS[color]
+    body = material(f"Body4_{color}", rgba(c), rough=0.35)
+    deep = material(f"Body4Deep_{color}", rgba(c, 0.62), rough=0.4)
+    cream = material("Cream", rgba(CREAM), rough=0.5)
+    glass = material("Glass", rgba(0x1D2A44), rough=0.1, metal=0.2)
+    chrome = material("Chrome", rgba(CHROME), rough=0.25, metal=0.8)
+    tyre = material("Tyre", rgba(RUBBER), rough=0.85)
+    chassis = material("Chassis", rgba(0x2B2F3A), rough=0.7)
+    lamp = material("Headlamp", rgba(0xFFF3C4), rough=0.2, emit=2.0)
+    arrow = material("Arrow", rgba(0xFFFFFF), rough=0.4)
+    W, front = 0.84, -0.45
+    back = 0.45 + (cells - 1)
+    L = back - front
+    mid = (front + back) / 2
+
+    for y in [front + 0.21, back - 0.21] + ([mid] if cells >= 2 else []):
+        for sx in (-1, 1):
+            cyl("Tyre", 0.14, 0.12, (sx * (W / 2 - 0.03), y, 0.14), tyre, root, rot=(0, math.pi / 2, 0), bevel=0.04)
+            cyl("Hub", 0.06, 0.125, (sx * (W / 2 - 0.03), y, 0.14), chrome, root, rot=(0, math.pi / 2, 0))
+    box("Chassis", (W - 0.12, L - 0.08, 0.1), (0, mid, 0.17), chassis, root, bevel=0.03)
+    box("Skirt", (W, L, 0.2), (0, mid, 0.31), deep, root, bevel=0.07, seg=4)
+    box("Bumper", (W + 0.02, 0.07, 0.07), (0, front - 0.01, 0.25), chrome, root, bevel=0.03)
+    for sx in (-1, 1):
+        cyl("Headlamp", 0.055, 0.03, (sx * 0.27, front - 0.012, 0.36), lamp, root, rot=(math.pi / 2, 0, 0))
+
+    cab = 0.34
+    box("Cab", (W, cab, 0.3), (0, front + cab / 2, 0.5), body, root, bevel=0.12, seg=5)
+    box("Windshield", (W - 0.16, 0.04, 0.13), (0, front - 0.003, 0.55), glass, root, bevel=0.03)
+    for sx in (-1, 1):
+        box("SideWindow", (0.03, 0.16, 0.12), (sx * (W / 2 + 0.002), front + 0.17, 0.55), glass, root, bevel=0.02)
+
+    kf = front + cab - 0.02
+    kl = back - kf
+    ky = (kf + back) / 2
+    roof = material(f"Body4Roof_{color}", rgba(c, 0.92), rough=0.35)
+    box("Kitchen", (W - 0.02, kl, 0.44), (0, ky, 0.6), body, root, bevel=0.08, seg=4)
+    box("Band", (W + 0.012, kl - 0.04, 0.05), (0, ky, 0.45), cream, root, bevel=0.02)
+    box("Roof", (W + 0.04, kl + 0.02, 0.06), (0, ky, 0.83), roof, root, bevel=0.03)
+    # Chevron on the roof's front edge, the highest point, so the way it drives reads from every side.
+    top = 0.865
+    cf = kf + 0.03
+    prism("Chevron", [(0.0, cf), (-0.22, cf + 0.17), (-0.12, cf + 0.17), (0.0, cf + 0.08),
+                      (0.12, cf + 0.17), (0.22, cf + 0.17)][::-1], top - 0.01, top + 0.012, arrow, root, bevel=0.004)
+    py = max(ky, cf + 0.17 + (0.2 if cells == 1 else 0.28))
+    win = min(0.4, kl - 0.2) if cells == 1 else kl * 0.6
+    for sx in (-1, 1):
+        box("Hatch", (0.03, win, 0.15), (sx * (W / 2 - 0.004), ky, 0.62), glass, root, bevel=0.015)
+        box("Counter", (0.07, win + 0.02, 0.03), (sx * (W / 2 + 0.02), ky, 0.535), chrome, root, bevel=0.01)
+        n = max(4, round(win / 0.08))
+        w = (win + 0.06) / n
+        for i in range(n):
+            box("Awning", (0.14, w + 0.002, 0.018), (sx * (W / 2 + 0.06), ky - (win + 0.06) / 2 + w * (i + 0.5), 0.74),
+                cream if i % 2 else body, root, bevel=0.005, seg=2, rot=(0, sx * math.radians(28), 0))
+    cyl("RoofPlate", 0.2 if cells == 1 else 0.28, 0.03, (0, py, 0.875), cream, root, bevel=0.012)
+    d = dish(color)
+    d.parent = root
+    d.location = (0, py, 0.89)
+    s = 1.45 if cells == 1 else 2.0 if cells == 2 else 2.3
+    d.scale = (s, s, s)
+    return root
+
+
+def trucks4_preview():
+    """Every truck at the game camera angle (44 deg from vertical), facing each way, on a lot-coloured ground."""
+    A.clear()
+    A.stage(bg=0x2C273C)
+    A.ground((20, 20), 0x6E6888)
+    for i, c in enumerate(COLORS):
+        for j, rz in enumerate((0, 90, 180, 270)):
+            t = truck4(c, 1)
+            t.location = (i * 1.0 - 2.0, -j * 1.0 + 1.5, 0)
+            t.rotation_euler = (0, 0, math.radians(rz))
+    for k, c in enumerate(("red", "blue")):
+        t = truck4(c, 2)
+        t.location = (3.4 + k, 1.5, 0)
+    A.camera((0.5, -9.0, 9.3), (math.radians(44), 0, 0), ortho=7.5)
+    A.render(os.path.join(RENDERS, "trucks_v4.png"), 1200, 1000)
+
+
 SKINS = [0xF1C27D, 0xC68642, 0x8D5524, 0xFFDBAC, 0xE0AC69, 0x5C3A21]
 HAIRS = [0x2B1B12, 0x5A3A22, 0x111111, 0xC98B3C, 0x7A2E1E, 0xB0B0B0]
 
@@ -1398,6 +1484,161 @@ def dish_icons():
         A.render(os.path.join(RENDERS, f"dish_{c}.png"), 256, 256)
 
 
+# ---------- Unity export ----------
+
+UNITY_MODELS = os.path.join(os.getcwd(), "unity", "SnackJam", "Assets", "_Project", "Resources", "Models")
+
+
+def _join(objs, name):
+    """Join meshes into one unparented object with its transform applied (origin at the world origin)."""
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    if len(objs) > 1:
+        bpy.ops.object.join()
+    o = bpy.context.view_layer.objects.active
+    o.name = name
+    mw = o.matrix_world.copy()
+    o.parent = None
+    o.matrix_world = mw
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    return o
+
+
+LEG_PARTS = ("Leg", "LegJoint", "Sock", "Sole", "Shoe")
+ARM_PARTS = ("UpperArm", "UpperArmJoint", "Forearm", "ForearmJoint", "Cuff", "Palm", "Thumb", "Watch")
+HEAD_PARTS = ("Head", "Jaw", "Ear", "Earring", "Nose", "EyeWhite", "Iris", "Pupil", "Glint", "Glint2", "Lid", "Lash",
+              "Brow", "Blush", "Smile", "OpenMouth", "Teeth", "Tongue", "OhMouth", "Pout", "Frown", "Tear", "EyeClosed",
+              "HeartEyeL", "HeartEyeR", "HeartTip", "Hair", "Fringe", "HairBack", "BobSide", "Bun", "TieKnot", "Tail", "TailJoint",
+              "LongHair", "SideLock", "Curl", "CurlTop", "Spike", "Cap", "Brim", "CapButton", "Beret", "BeretStem",
+              "ChefBand", "ChefPuff", "Rim", "Shade", "Temple", "Bridge", "Band", "Cup")
+
+
+def export_fbx(root, name, legs=False):
+    """Export one model for Unity as a single mesh (one draw call; nested empties confuse FBX axis baking).
+    legs=True (people): each leg and its shoe become their own mesh, LegL / LegR, pivoted at the hip, so Unity can
+    swing them in a walk cycle."""
+    objs = [root, *root.children_recursive]
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        if o.type in ("CURVE", "MESH"):
+            o.select_set(True)
+    meshes = [o for o in objs if o.type in ("CURVE", "MESH")]
+    bpy.context.view_layer.objects.active = meshes[0]
+    bpy.ops.object.convert(target="MESH")
+    bpy.ops.object.make_single_user(object=True, obdata=True)
+    meshes = [o for o in bpy.context.selected_objects if o.type == "MESH"]
+    parts = []
+    if legs:
+        for side, leg in ((-1, "LegL"), (1, "LegR")):
+            grp = [o for o in meshes if o.name.split(".")[0] in LEG_PARTS and o.matrix_world.translation.x * side > 0]
+            if not grp:
+                continue
+            meshes = [o for o in meshes if o not in grp]
+            o = _join(grp, leg)
+            vs = o.data.vertices
+            bpy.context.scene.cursor.location = (sum(v.co.x for v in vs) / len(vs), 0, max(v.co.z for v in vs))
+            bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+            parts.append(o)
+        # arms, pivoted at the shoulder (the shoulder ball stays on the body so the joint never gaps)
+        for side, arm in ((-1, "ArmL"), (1, "ArmR")):
+            grp = [o for o in meshes if o.name.split(".")[0] in ARM_PARTS and o.matrix_world.translation.x * side > 0]
+            if not grp:
+                continue
+            meshes = [o for o in meshes if o not in grp]
+            # forearm and hand: a child part pivoted at the elbow (the upper arm's joint ball)
+            elbow = [o for o in grp if o.name.split(".")[0] == "UpperArmJoint"]
+            fore = [o for o in grp if o.name.split(".")[0] not in ("UpperArm", "UpperArmJoint")]
+            ep = elbow[0].matrix_world.translation.copy() if elbow else None
+            grp = [o for o in grp if o not in fore] if ep is not None and fore else grp
+            o = _join(grp, arm)
+            vs = o.data.vertices
+            top = max(v.co.z for v in vs)
+            hi = [v.co for v in vs if v.co.z > top - 0.03]
+            bpy.context.scene.cursor.location = (sum(c.x for c in hi) / len(hi), sum(c.y for c in hi) / len(hi), top - 0.035)
+            bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+            parts.append(o)
+            if ep is not None and fore:
+                f = _join(fore, "Fore" + arm[-1])
+                bpy.context.scene.cursor.location = ep
+                bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+                f.parent = o
+                f.matrix_parent_inverse = o.matrix_world.inverted()
+                parts.append(f)
+        # head and everything on it, pivoted at the neck
+        grp = [o for o in meshes if o.name.split(".")[0] in HEAD_PARTS]
+        skull = [o for o in grp if o.name.split(".")[0] in ("Head", "Jaw")]
+        if skull:
+            neck = min((o.matrix_world @ Vector(c)).z for o in skull for c in o.bound_box)
+            meshes = [o for o in meshes if o not in grp]
+            o = _join(grp, "Head")
+            bpy.context.scene.cursor.location = (0, 0, neck)
+            bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+            parts.append(o)
+        bpy.context.scene.cursor.location = (0, 0, 0)
+    parts.insert(0, _join(meshes, name))
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in parts:
+        o.select_set(True)
+    path = os.path.join(UNITY_MODELS, f"{name}.fbx")
+    bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={"MESH"},
+                             apply_scale_options="FBX_SCALE_ALL", bake_space_transform=True,
+                             use_mesh_modifiers=True, mesh_smooth_type="FACE", add_leaf_bones=False,
+                             axis_forward="-Z", axis_up="Y")
+    print("wrote", path)
+
+
+def unity_models():
+    """Every model the first Unity level needs. Blender front (-Y) ends up as Unity -Z."""
+    os.makedirs(UNITY_MODELS, exist_ok=True)
+    def one(build, name, legs=False):
+        A.clear()
+        export_fbx(build(), name, legs)
+    for c in COLORS:
+        one(lambda: truck4(c, 1), f"truck_{c}")
+        one(lambda: truck4(c, 2), f"truck_{c}_long")
+        one(lambda: truck4(c, 3), f"truck_{c}_xl")
+        one(lambda: dish(c), f"dish_{c}")
+    one(lambda: tiered_stand([]), "stand")
+    def gather(build, name):
+        """Builders that place loose objects: collect them under one root."""
+        def run():
+            r = empty(name)
+            build()
+            for o in bpy.data.objects:
+                if o is not r and o.parent is None and o.type in ("MESH", "CURVE", "EMPTY"):
+                    o.parent = r
+            return r
+        return run
+    one(gather(lambda: tray(0, 0), "Tray"), "tray")
+    for c in ("red", "green", "blue", "purple"):
+        one(lambda: stall(0, 0, c, 0xFFE0A3), f"stall_{c}")
+    one(gather(lambda: lamp_post(0, 0), "Lamp"), "lamp_post")
+    one(gather(lambda: planter(0, 0), "Planter"), "planter")
+    one(gather(lambda: string_lights(-3.4, 3.4, 0, 3.3, 0.5), "Lights"), "lights_back")
+    one(gather(lambda: string_lights(-3.4, 3.4, 0, 2.6, 0.35, n=14), "Lights"), "lights_front")
+    def deck():
+        plank = material("Plank", rgba(0x8A5A2B), 0.75)
+        dark = material("PlankDark", rgba(0x5E3B1C), 0.8)
+        box("Deck", (4.6, 1.3, 0.14), (0, 0, 0.07), plank, bevel=0.03)
+        for k in range(9):
+            box("PlankGap", (0.02, 1.31, 0.005), (-2.0 + k * 0.5, 0, 0.142), dark, bevel=0)
+    one(gather(deck, "Deck"), "deck")
+    one(lambda: person3(SKINS[3], HAIRS[2], 0xFFFFFF, 0x3A3F4E, mood="happy", pose="idle", outfit="chef"), "chef", True)
+    shirts = [0xEF476F, 0x3A86FF, 0xFFB703, 0x3FAE5A, 0x9B5DE5, 0xFF8C42]
+    for k, (po, md) in enumerate((("eat", "love"), ("idle", "happy"), ("wave", "excited"), ("eat", "happy"))):
+        c = CAST4[(k + 2) % 6]
+        one(lambda: person3(SKINS[(k * 2) % len(SKINS)], HAIRS[k % 5], shirts[(k + 2) % 6], c[3],
+                            style=("bun", "cap", "curly", "bob")[k], mood=md, pose="idle",  # Unity animates the arms
+                            outfit=("tee", "hoodie", "jacket", "dress")[k]), f"shopper_{k}", True)
+    for i, c in enumerate(CAST4):
+        one(lambda: person3(*c[:4], style=c[4], mood="happy", pose="idle", outfit=c[7], body=c[8], acc=c[9],
+                            iris=c[10], shoes=c[11]), f"person_{i}", True)
+    one(lambda: person3(SKINS[1], HAIRS[2], 0xE8B84A, 0x15121F, style="beret", mood="happy", pose="hold",
+                        outfit="jacket", acc=("shades", "watch"), vip=True, shoes=0x15121F, name="VIP"), "person_vip", True)
+
+
 def kitchen_preview():
     """Close-up of two warming racks with every dish type."""
     A.clear()
@@ -1430,6 +1671,10 @@ if __name__ == "__main__":
         people_sheet4()
     if not only or "reactions" in only:
         reactions_sheet()
+    if "trucks4" in only:
+        trucks4_preview()
+    if "unity" in only:
+        unity_models()
     if "icons" in only:
         dish_icons()
     if not only or "kitchen" in only:

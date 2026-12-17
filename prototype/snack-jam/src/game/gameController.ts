@@ -1,10 +1,11 @@
 import { BayManager } from "./bayManager";
+import { startCrowd } from "./crowd";
 import { ExtraBayBooster } from "./booster";
 import { ParkingGrid } from "./parkingGrid";
 import { SandSim } from "./sandSim";
 import { scoopFromColumn } from "./scoop";
 import { evaluatePhase } from "./winLose";
-import type { GamePhase, LevelDef, TruckState } from "./types";
+import type { GamePhase, IngredientColor, LevelDef, TruckState } from "./types";
 
 /** What happened during one accepted tap, in order. Views animate these; rules do not depend on them. */
 export interface GameEvent {
@@ -18,6 +19,7 @@ export interface GameEvent {
 }
 
 const EXTRA_BAY = "+bay";
+const REASONS = { blocked: "path_blocked", frozen: "snowed_in", flooded: "flooded", gated: "gate_closed" } as const;
 
 export interface PublicSnapshot {
   phase: GamePhase;
@@ -32,6 +34,19 @@ export interface PublicSnapshot {
   gridWidth: number;
   gridHeight: number;
   blockers: { x: number; y: number }[];
+  world: string;
+  /** Rows flooded from the bottom when the tide is in; 0 = no tide in this level. */
+  tideRows: number;
+  tideIn: boolean;
+  /** Trucks still to leave before the tide turns; null = no tide. */
+  tideTurnsIn: number | null;
+  gates: { x: number; y: number; opens: number }[];
+  /** Trucks that have left the lot so far (snowed-in trucks compare against this). */
+  exits: number;
+  /** Customers who can be served right now (serving window); 0 = no window in this level. */
+  window: number;
+  /** Orders still waiting, front first (same order as crowd.ts). */
+  queue: IngredientColor[];
 }
 
 /**
@@ -39,6 +54,8 @@ export interface PublicSnapshot {
  * - Bays are a shared buffer; a parked truck scoops its color from the bottom of ANY pile.
  * - A truck leaves the lot by driving straight along its facing off any grid edge.
  * - Lost when no truck can be deployed and Extra Bay cannot change that.
+ * - Serving window (level.window): a full truck only leaves when its order is among the first `window`
+ *   customers; otherwise it waits in its bay, and serving out of order can clog the bays.
  */
 export class GameController {
   private level: LevelDef;
@@ -48,6 +65,8 @@ export class GameController {
   private sand: SandSim;
   private booster: ExtraBayBooster;
   private phase: GamePhase = "playing";
+  /** Orders still to serve, front first. Departures remove the first matching order. */
+  private queue: IngredientColor[];
   /** Accepted actions (truck ids or EXTRA_BAY), replayed by undo(). */
   private history: string[] = [];
 
@@ -61,14 +80,17 @@ export class GameController {
       color: t.color,
       capacity: t.capacity,
       length: t.length ?? 1,
+      frozen: t.frozen ?? 0,
+      hidden: t.hidden ?? false,
       filled: 0,
       bayIndex: null,
       departed: false,
     }));
-    this.parking = new ParkingGrid(level.gridWidth, level.gridHeight, level.blockers, this.trucks);
+    this.parking = new ParkingGrid(level.gridWidth, level.gridHeight, level.blockers, this.trucks, level.tide ?? null, level.gates ?? []);
     this.bays = new BayManager(level.bays);
     this.sand = SandSim.fromColumns(level.sand.columns);
     this.booster = new ExtraBayBooster();
+    this.queue = startCrowd(level.trucks.map((t) => t.color), level.id).queue;
     this.refreshPhase();
   }
 
@@ -86,6 +108,7 @@ export class GameController {
     c.sand = this.sand.clone();
     c.booster = this.booster.clone();
     c.history = [...this.history];
+    c.queue = [...this.queue];
     return c;
   }
 
@@ -117,7 +140,8 @@ export class GameController {
     if (this.phase !== "playing") return fail("not_playing");
     const truck = this.trucks.find((t) => t.id === id);
     if (!truck || truck.departed || truck.bayIndex !== null) return fail("invalid_truck");
-    if (!this.parking.canExitToBay(id)) return fail("path_blocked");
+    const block = this.parking.exitBlock(id);
+    if (block) return fail(REASONS[block]);
     const bay = this.bays.tryAssign(id);
     if (bay === null) return fail("bays_full");
 
@@ -159,7 +183,8 @@ export class GameController {
   getSnapshot(): PublicSnapshot {
     return {
       phase: this.phase,
-      trucks: this.trucks.map((t) => ({ ...t })),
+      // A mystery truck shows its dish once nothing stands in its road (monotonic: trucks only leave, gates only open).
+      trucks: this.trucks.map((t) => ({ ...t, hidden: t.hidden && !t.departed && t.bayIndex === null && this.roadShut(t.id) })),
       sand: this.sand.toColumns(),
       bayCapacity: this.bays.capacity,
       bayOccupied: this.bays.occupiedCount(),
@@ -170,6 +195,14 @@ export class GameController {
       gridWidth: this.level.gridWidth,
       gridHeight: this.level.gridHeight,
       blockers: [...this.level.blockers],
+      world: this.level.world ?? "night",
+      tideRows: this.level.tide?.rows ?? 0,
+      tideIn: this.parking.tideIn(),
+      tideTurnsIn: this.parking.tideTurnsIn(),
+      gates: [...(this.level.gates ?? [])],
+      exits: this.parking.exits,
+      window: this.level.window ?? 0,
+      queue: [...this.queue],
     };
   }
 
@@ -192,6 +225,9 @@ export class GameController {
           }
         }
         if (truck.filled >= truck.capacity) {
+          const order = this.queue.indexOf(truck.color);
+          if (this.level.window !== undefined && (order < 0 || order >= this.level.window)) continue; // waits for its customer
+          if (order >= 0) this.queue.splice(order, 1);
           this.bays.release(bayIndex);
           truck.bayIndex = null;
           truck.departed = true;
@@ -200,6 +236,11 @@ export class GameController {
         }
       }
     }
+  }
+
+  private roadShut(id: string): boolean {
+    const b = this.parking.exitBlock(id);
+    return b === "blocked" || b === "gated";
   }
 
   private refreshPhase(): void {

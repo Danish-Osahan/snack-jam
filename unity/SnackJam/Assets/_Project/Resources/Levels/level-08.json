@@ -2,16 +2,18 @@
   "id": 8,
   "band": "tutorial",
   "bays": 2,
-  "gridWidth": 3,
-  "gridHeight": 3,
+  "gridWidth": 4,
+  "gridHeight": 4,
   "trucks": [
     {
-      "x": 0,
+      "x": 1,
       "y": 1,
       "facing": "E",
       "color": "red",
       "capacity": 2,
-      "length": 1
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
     },
     {
       "x": 2,
@@ -19,15 +21,19 @@
       "facing": "N",
       "color": "blue",
       "capacity": 2,
-      "length": 1
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
     },
     {
-      "x": 1,
-      "y": 2,
+      "x": 2,
+      "y": 3,
       "facing": "W",
       "color": "green",
       "capacity": 2,
-      "length": 1
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
     }
   ],
   "blockers": [],
@@ -47,5 +53,12 @@
       ]
     }
   ],
-  "tutorial": "Trucks drive the way they point. Clear the road ahead of them first."
+  "tutorial": "Trucks drive the way they point. Clear the road ahead of them first.",
+  "world": "night",
+  "tide": {
+    "rows": 0,
+    "period": 0
+  },
+  "gates": [],
+  "window": 0
 }

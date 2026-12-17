@@ -1,0 +1,45 @@
+{
+  "schema": 2,
+  "id": 36,
+  "world": "park",
+  "band": "easy",
+  "bays": 4,
+  "gridWidth": 6,
+  "gridHeight": 9,
+  "trucks": [
+    { "x": 3, "y": 0, "facing": "N", "color": "purple", "capacity": 1, "length": 2 },
+    { "x": 5, "y": 7, "facing": "E", "color": "blue", "capacity": 2, "length": 2 },
+    { "x": 0, "y": 8, "facing": "W", "color": "red", "capacity": 2, "length": 3 },
+    { "x": 5, "y": 6, "facing": "S", "color": "yellow", "capacity": 2, "length": 2 },
+    { "x": 3, "y": 2, "facing": "N", "color": "blue", "capacity": 2, "length": 3 },
+    { "x": 4, "y": 1, "facing": "S", "color": "blue", "capacity": 2, "length": 2 },
+    { "x": 2, "y": 5, "facing": "E", "color": "purple", "capacity": 3, "length": 3 },
+    { "x": 2, "y": 6, "facing": "E", "color": "green", "capacity": 2, "length": 3 },
+    { "x": 2, "y": 1, "facing": "E", "color": "red", "capacity": 3, "length": 3 },
+    { "x": 1, "y": 4, "facing": "S", "color": "green", "capacity": 1, "length": 2 },
+    { "x": 2, "y": 4, "facing": "S", "color": "blue", "capacity": 3, "length": 3, "hidden": true },
+    { "x": 4, "y": 3, "facing": "W", "color": "yellow", "capacity": 2, "length": 2, "hidden": true },
+    { "x": 0, "y": 4, "facing": "S", "color": "red", "capacity": 1, "length": 2 },
+    { "x": 4, "y": 4, "facing": "W", "color": "purple", "capacity": 1, "length": 2 },
+    { "x": 0, "y": 7, "facing": "W", "color": "yellow", "capacity": 2, "length": 3 },
+    { "x": 4, "y": 8, "facing": "E", "color": "green", "capacity": 1, "length": 2 },
+    { "x": 5, "y": 1, "facing": "N", "color": "red", "capacity": 2, "length": 2 }
+  ],
+  "blockers": [],
+  "sand": {
+    "width": 5,
+    "columns": [
+      ["purple", "blue", "red", "red", "red", "blue", "yellow", "green", "blue", "blue"],
+      ["red", "yellow", "green", "green"],
+      ["yellow", "yellow", "yellow", "blue", "blue", "green"],
+      ["blue", "blue", "blue", "yellow", "red"],
+      ["red", "purple", "purple", "purple", "purple", "red", "red"]
+    ]
+  },
+  "tutorial": "Mystery trucks hide their dish until their road out is clear.",
+  "window": 3,
+  "meta": {
+    "source": "generated",
+    "seed": 360043
+  }
+}

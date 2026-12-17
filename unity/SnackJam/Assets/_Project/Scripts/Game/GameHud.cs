@@ -1,0 +1,643 @@
+using System;
+using System.Collections.Generic;
+using SnackJam.Rules;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace SnackJam.Game
+{
+    /// <summary>
+    /// Game screen HUD in UI Toolkit, matching the canvas design (Game.dc.html): top bar with level progress, mood
+    /// hearts and tips, the mystery crate pill, the four tool buttons, order bubbles over the queue, fill meters on
+    /// the trays, floating tips and the festival-rush combo. Styles live in Resources/UI/Game.uss.
+    /// </summary>
+    public sealed class GameHud
+    {
+        public readonly UIDocument Doc;
+        readonly VisualElement root, shade, top, cr, tools;
+        int tipLevel = -1;
+        float tipAt;
+        readonly Label level, served, tips, crate, combo, title, sub, tip;
+        readonly VisualElement winView, loseView, winCard, loseCard, crateFill, stuck;
+        readonly Label statTips, statServed, statRush, crateText, nextSub, loseSub, loseTip;
+        readonly List<VisualElement> confetti = new();
+        float overAt = -1;
+        int bestRush;
+        Label ghost, sign;
+        readonly List<Label> trayNums = new();
+        readonly VisualElement fill;
+        readonly VisualElement[] pips = new VisualElement[Rules.Crowd.MaxMood];
+        readonly Label hintBadge, bayBadge;
+        readonly VisualElement hintTool, bayTool;
+        readonly List<VisualElement> bubbles = new();
+        readonly List<VisualElement> meters = new();
+        readonly List<Label> pins = new();
+        readonly List<VisualElement> nexts = new();
+        Label tide;
+        readonly List<(Label label, Vector3 at, float born)> floats = new();
+        float comboUntil;
+
+        public Action OnUndo, OnHint, OnBay, OnRetry, OnCta;
+
+        public GameHud(GameObject host)
+        {
+            var settings = ScriptableObject.CreateInstance<PanelSettings>();
+            settings.scaleMode = PanelScaleMode.ScaleWithScreenSize;
+            settings.referenceResolution = new Vector2Int(390, 844);
+            settings.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
+            settings.match = 0; // match width, like the phone design
+            settings.clearColor = false; // draw over the 3D view; clearing would wipe it on device
+            Doc = host.AddComponent<UIDocument>();
+            Doc.panelSettings = settings;
+            root = Doc.rootVisualElement;
+            root.styleSheets.Add(Resources.Load<StyleSheet>("UI/Game"));
+            root.AddToClassList("root");
+            root.pickingMode = PickingMode.Ignore;
+
+            top = Add(root, "row topbar");
+            top.pickingMode = PickingMode.Ignore;
+            var pause = Add(top, "chunk pause");
+            Icon(pause, "pause");
+            pause.RegisterCallback<ClickEvent>(_ => Pause(true));
+            var lb = Add(top, "chunk levelbox");
+            var lr = Add(lb, "row");
+            level = Text(lr, "", "bold");
+            served = Text(lr, "", "bold");
+            fill = Add(Add(lb, "track"), "fill");
+            mb = Add(top, "chunk moodbox");
+            var pr = Add(mb, "row");
+            for (var i = 0; i < pips.Length; i++) pips[i] = Icon(pr, "heart_off", "pip");
+            var tr = Add(mb, "row tips");
+            tipsRow = tr;
+            coinIcon = Add(tr, "coin");
+            tips = Text(tr, "", "bold");
+
+            tip = Text(root, "", "tutorial bold");
+            tip.pickingMode = PickingMode.Ignore;
+
+            cr = Add(top, "row crate");
+            Icon(cr, "crate");
+            crate = Text(cr, "", "bold");
+
+            tools = Add(root, "row tools");
+            tools.pickingMode = PickingMode.Ignore;
+            Tool(tools, "undo", "Undo", "free", () => OnUndo?.Invoke());
+            hintTool = Tool(tools, "hint", "Hint", "3", () => OnHint?.Invoke());
+            hintBadge = hintTool.Q<Label>(className: "badge");
+            bayTool = Tool(tools, "bay", "+Tray", "1", () => OnBay?.Invoke());
+            bayBadge = bayTool.Q<Label>(className: "badge");
+            Tool(tools, "retry", "Restart", null, () => OnRetry?.Invoke()).AddToClassList("retry");
+
+            combo = Text(root, "", "combo");
+            combo.pickingMode = PickingMode.Ignore;
+
+            // Win and lose screens (canvas Win / Lose): both live in one full-screen shade, shown when the level ends.
+            shade = Add(root, "shade");
+            winView = Add(shade, "endview");
+            foreach (var (x, y, rot, col) in new[] { (30, 40, 20, "#FFB703"), (90, 110, -30, "#EF476F"), (300, 60, 40, "#3FAE5A"),
+                         (350, 150, -15, "#3A86FF"), (210, 24, 60, "#9B5DE5"), (150, 200, -50, "#FFB703"), (40, 230, 10, "#3FAE5A"), (330, 250, 35, "#EF476F") })
+            {
+                var bit = Add(winView, "confetti");
+                bit.style.left = x;
+                bit.style.top = y;
+                bit.style.rotate = new Rotate(rot);
+                ColorUtility.TryParseHtmlString(col, out var cc);
+                bit.style.backgroundColor = cc;
+                confetti.Add(bit);
+            }
+            title = Text(winView, "Order up!", "wintitle");
+            sub = Text(winView, "", "winsub bold");
+            winCard = Add(winView, "chunk endcard");
+            var stats = Add(winCard, "row stats");
+            statTips = Stat(stats, "TIPS");
+            statServed = Stat(stats, "SERVED");
+            statRush = Stat(stats, "BEST RUSH");
+            var crateBox = Add(winCard, "cratebox");
+            var crateRow = Add(crateBox, "row cratehead");
+            Icon(crateRow, "crate", "crateicon");
+            crateText = Text(crateRow, "", "cratetext bold");
+            crateFill = Add(Add(crateBox, "cratetrack"), "cratefill");
+            var next = Add(winCard, "chunk nextbtn");
+            Text(next, "Next level", "nextmain");
+            nextSub = Text(next, "", "nextsub bold");
+            next.RegisterCallback<ClickEvent>(_ => OnCta?.Invoke());
+            var replay = Text(winCard, "Replay level", "chunk endbtn bold");
+            replay.RegisterCallback<ClickEvent>(_ => OnRetry?.Invoke());
+
+            loseView = Add(shade, "endview lose");
+            loseCard = Add(loseView, "chunk endcard losecard");
+            Text(loseCard, "So close!", "losetitle");
+            loseSub = Text(loseCard, "", "losesub bold");
+            stuck = Add(loseCard, "row stuck");
+            var tipBox = Add(loseCard, "row tipbox");
+            Icon(tipBox, "hint", "tipicon");
+            loseTip = Text(tipBox, "", "tiptext bold");
+            var undo = Add(loseCard, "chunk undobtn");
+            Icon(undo, "undo", "undoicon");
+            Text(undo, "Undo last move", "undotext");
+            undo.RegisterCallback<ClickEvent>(_ => OnCta?.Invoke());
+            var retry = Text(loseCard, "Retry level", "chunk endbtn bold");
+            retry.RegisterCallback<ClickEvent>(_ => OnRetry?.Invoke());
+            Text(loseCard, "No ads here. No lives lost.", "losefoot bold");
+            shade.style.display = DisplayStyle.None;
+
+            // Pause sheet: the game stops underneath (timeScale 0); Home joins it once there is a home screen.
+            paused = Add(root, "shade");
+            var pc = Add(paused, "chunk card");
+            Text(pc, "Paused", "title bold");
+            var resume = Text(pc, "Resume", "chunk cta bold");
+            resume.RegisterCallback<ClickEvent>(_ => Pause(false));
+            var restart = Text(pc, "Restart level", "chunk cta alt bold");
+            restart.RegisterCallback<ClickEvent>(_ => { Pause(false); OnRetry?.Invoke(); });
+            var toggles = Add(pc, "row toggles");
+            soundBtn = Text(toggles, "", "chunk toggle bold");
+            soundBtn.RegisterCallback<ClickEvent>(_ => { Feel.SoundOn = !Feel.SoundOn; Toggles(); });
+            musicBtn = Text(toggles, "", "chunk toggle bold");
+            musicBtn.RegisterCallback<ClickEvent>(_ => { Feel.MusicOn = !Feel.MusicOn; Toggles(); });
+            paused.style.display = DisplayStyle.None;
+        }
+
+        readonly VisualElement paused;
+        readonly Label soundBtn, musicBtn;
+
+        void Pause(bool on)
+        {
+            Time.timeScale = on ? 0 : 1;
+            paused.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+            Toggles();
+        }
+
+        void Toggles()
+        {
+            soundBtn.text = Feel.SoundOn ? "Sound: on" : "Sound: off";
+            musicBtn.text = Feel.MusicOn ? "Music: on" : "Music: off";
+            soundBtn.EnableInClassList("off", !Feel.SoundOn);
+            musicBtn.EnableInClassList("off", !Feel.MusicOn);
+        }
+
+        /// <summary>True when a screen point (pixels, origin bottom-left) is on a HUD control, so taps there skip the board.</summary>
+        public bool Blocks(Vector2 screen)
+        {
+            if (root.panel == null) return false;
+            var p = RuntimePanelUtils.ScreenToPanel(root.panel, new Vector2(screen.x, Screen.height - screen.y));
+            return root.panel.Pick(p) != null;
+        }
+
+        public void Refresh(SnackJamGame g, Camera cam, BoardView board, CrowdQueue crowd, int hintsLeft)
+        {
+            SafeArea();
+            var mt = Time.time - moodAt;
+            mb.style.translate = new Translate(moodLost && mt < 0.4f ? Mathf.Sin(mt * 60) * 6 * (1 - mt / 0.4f) : 0, 0);
+            mb.style.scale = new Scale(Vector3.one * (!moodLost && mt < 0.3f ? 1 + Mathf.Sin(mt / 0.3f * Mathf.PI) * 0.12f : 1));
+            if (moodLost && mt > 0.8f) mb.RemoveFromClassList("sad");
+            var c = g.Controller;
+            level.text = $"Level {g.LevelId}";
+            // The level's tip (a new rule or twist) until the first truck has left.
+            var t0 = c.Level.Tutorial;
+            // A toast over the queue: shown for 5 s per level, then fades so the crowd is visible.
+            if (tipLevel != g.LevelId)
+            {
+                tipLevel = g.LevelId;
+                tipAt = Time.time;
+                foreach (var f in coins) f.e.RemoveFromHierarchy();
+                coins.Clear();
+                pendingTips = 0;
+                bestRush = 0;
+            }
+            var ta = Mathf.Clamp01(5.5f - (Time.time - tipAt));
+            tip.text = t0 ?? "";
+            tip.style.opacity = ta;
+            tip.style.display = t0 != null && ta > 0 && c.Exits == 0 && c.Phase == Phase.Playing ? DisplayStyle.Flex : DisplayStyle.None;
+            var gone = 0;
+            foreach (var t in c.Trucks) if (t.Departed) gone++;
+            served.text = $"{gone} of {c.Trucks.Count} served";
+            fill.style.width = Length.Percent(100f * gone / c.Trucks.Count);
+            for (var i = 0; i < pips.Length; i++)
+                pips[i].style.backgroundImage = Resources.Load<Texture2D>(i < g.Crowd.Mood ? "UI/icon_heart_on" : "UI/icon_heart_off");
+            FlyCoins();
+            tips.text = $"{g.Crowd.Tips - pendingTips}"; // the counter ticks up as each coin lands
+            crate.text = $"{g.CrateProgress}/3";
+            hintBadge.text = $"{hintsLeft}";
+            hintTool.EnableInClassList("off", hintsLeft == 0);
+            bayBadge.text = c.ExtraBayAvailable ? "1" : "0";
+            bayTool.EnableInClassList("off", !c.ExtraBayAvailable);
+
+            // Order bubbles: one above every head, pointing down at it; the front customer's is bigger with NEXT.
+            var people = crowd.People;
+            var n = Mathf.Min(people.Count, CrowdQueue.Visible);
+            while (bubbles.Count < n) bubbles.Add(MakeBubble());
+            for (var i = 0; i < bubbles.Count; i++)
+            {
+                var b = bubbles[i];
+                b.style.display = i < n ? DisplayStyle.Flex : DisplayStyle.None;
+                if (i >= n) continue;
+                var p = people[i];
+                b.EnableInClassList("now", i == 0);
+                // Serving window: only the first customers can be served; the rest of the line waits, dimmed.
+                b.style.opacity = c.Level.Window > 0 && i >= c.Level.Window ? 0.45f : 1f;
+                b.EnableInClassList("gold", p.Vip);
+                b.Q(className: "tag").style.display = i == 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                b.Q(className: "mult").style.display = p.Vip ? DisplayStyle.Flex : DisplayStyle.None;
+                b.Q(className: "dish").style.backgroundImage = Resources.Load<Texture2D>($"UI/dish_{p.Order.Name()}");
+                var head = ToPanel(cam, p.Root.position + Vector3.up * (p.Body.lossyScale.x * 1.2f));
+                var bob = Mathf.Sin(Time.time * 3.5f + i) * 1.5f;
+                b.style.left = head.x;
+                b.style.top = head.y + bob;
+            }
+
+            // Twists: the tide clock under the lot, and how many more trucks must leave before a snowed-in truck digs out.
+            tide ??= Pin("tide bold");
+            var turns = c.TideTurnsIn;
+            tide.style.display = turns != null && c.Phase == Phase.Playing ? DisplayStyle.Flex : DisplayStyle.None;
+            if (turns != null)
+            {
+                tide.text = c.TideIn ? $"Tide out in {turns}" : $"Tide in after {turns}";
+                var at = ToPanel(cam, new Vector3(0, 0, -board.RingZ));
+                tide.style.left = at.x;
+                tide.style.top = at.y;
+            }
+            var used = 0;
+            foreach (var t in c.Trucks)
+            {
+                if (t.Departed || t.BayIndex != null || t.Frozen <= c.Exits || !board.Trucks.TryGetValue(t.Id, out var tr)) continue;
+                if (used == pins.Count) pins.Add(Pin("pin bold"));
+                var l = pins[used++];
+                l.text = $"{t.Frozen - c.Exits}";
+                var at = ToPanel(cam, tr.position + Vector3.up * board.S * 1.1f);
+                l.style.left = at.x;
+                l.style.top = at.y;
+            }
+            // Layout v3: a number on each tray, a + on the Extra Bay slot, and the serving-window sign at the queue.
+            while (trayNums.Count < board.Trays.Count) { var tn = Text(root, "", "traynum bold"); tn.pickingMode = PickingMode.Ignore; tn.PlaceBehind(shade); trayNums.Add(tn); }
+            for (var i = 0; i < trayNums.Count; i++)
+            {
+                var on = i < board.Trays.Count;
+                foreach (var t in c.Trucks) on &= t.BayIndex != i; // the parked truck covers its tray's number
+                trayNums[i].style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+                if (!on) continue;
+                trayNums[i].text = $"{i + 1}";
+                var at = ToPanel(cam, board.Root.TransformPoint(board.TrayPos(i, board.TraySlots) + new Vector3(0, 0, 0.62f)));
+                trayNums[i].style.left = at.x;
+                trayNums[i].style.top = at.y;
+            }
+            if (ghost == null) { ghost = Text(root, "+", "ghostplus bold"); ghost.pickingMode = PickingMode.Ignore; ghost.PlaceBehind(shade); }
+            ghost.style.display = board.ExtraSlot != null && c.ExtraBayAvailable ? DisplayStyle.Flex : DisplayStyle.None;
+            if (board.ExtraSlot != null)
+            {
+                var at = ToPanel(cam, board.ExtraSlot.position);
+                ghost.style.left = at.x;
+                ghost.style.top = at.y;
+            }
+            if (sign == null) { sign = Text(root, "SERVING NOW", "servesign bold"); sign.pickingMode = PickingMode.Ignore; sign.PlaceBehind(shade); }
+            sign.style.display = c.Level.Window > 0 && c.Phase == Phase.Playing ? DisplayStyle.Flex : DisplayStyle.None;
+            if (c.Level.Window > 0)
+            {
+                var at = ToPanel(cam, crowd.WindowSign);
+                sign.style.left = at.x;
+                sign.style.top = at.y;
+            }
+
+            foreach (var gate in c.Level.Gates) // barrier: trucks still to leave before it lifts
+            {
+                if (gate.Opens <= c.Exits) continue;
+                if (used == pins.Count) pins.Add(Pin("pin bold"));
+                var l = pins[used++];
+                l.text = $"{gate.Opens - c.Exits}";
+                var at = ToPanel(cam, board.Root.TransformPoint(board.Cell(gate.X, gate.Y)) + Vector3.up * board.S * 1.0f);
+                l.style.left = at.x;
+                l.style.top = at.y;
+            }
+            foreach (var t in c.Trucks)
+            {
+                if (!c.IsHidden(t.Id) || !board.Trucks.TryGetValue(t.Id, out var tr)) continue;
+                if (used == pins.Count) pins.Add(Pin("pin bold"));
+                var l = pins[used++];
+                l.text = "?";
+                var at = ToPanel(cam, tr.position + Vector3.up * board.S * 1.1f);
+                l.style.left = at.x;
+                l.style.top = at.y;
+            }
+            for (var i = 0; i < pins.Count; i++) pins[i].style.display = i < used ? DisplayStyle.Flex : DisplayStyle.None;
+
+            // Next-up chip under each stand: the dish a truck would scoop now, and how many in a row.
+            var cols = g.Shown;
+            while (nexts.Count < cols.Count)
+            {
+                var e = Add(root, "next");
+                e.PlaceBehind(shade);
+                e.pickingMode = PickingMode.Ignore;
+                Add(e, "dish icon");
+                Text(e, "", "count bold");
+                e.style.translate = new Translate(Length.Percent(-50), 0);
+                nexts.Add(e);
+            }
+            for (var j = 0; j < nexts.Count; j++)
+            {
+                var col = j < cols.Count ? cols[j] : null;
+                // "+N" tag over the cloches: servings still waiting beyond the 4 on the belt.
+                var more = col == null ? 0 : col.Count - BoardView.OnBelt;
+                nexts[j].style.display = more > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                if (more <= 0) continue;
+                nexts[j].Q(className: "dish").style.display = DisplayStyle.None;
+                nexts[j].Q<Label>(className: "count").text = $"+{more}";
+                var at = ToPanel(cam, board.Stands[j].TransformPoint(new Vector3(0.44f, 0.3f, 0.95f)));
+                nexts[j].style.left = at.x;
+                nexts[j].style.top = at.y;
+            }
+
+            // Load slots under trays with a truck: one circle per dish it carries, filled with the dish as it loads.
+            var parked = new List<TruckState>();
+            foreach (var t in c.Trucks) if (t.BayIndex != null && board.Trucks.ContainsKey(t.Id)) parked.Add(t);
+            while (meters.Count < parked.Count)
+            {
+                var m = Add(root, "meter");
+                m.PlaceBehind(shade);
+                m.pickingMode = PickingMode.Ignore;
+                meters.Add(m);
+            }
+            // Slots shrink to fit one tray's width on screen, so neighbouring trays' rows never overlap.
+            var pitch = board.TraySlots > 1
+                ? Mathf.Abs(ToPanel(cam, board.TrayPos(1, board.TraySlots)).x - ToPanel(cam, board.TrayPos(0, board.TraySlots)).x)
+                : 999f;
+            for (var i = 0; i < meters.Count; i++)
+            {
+                var size = i < parked.Count ? Mathf.Clamp(pitch * 0.88f / parked[i].Capacity - 2, 10, 20) : 20;
+                meters[i].style.display = i < parked.Count ? DisplayStyle.Flex : DisplayStyle.None;
+                if (i >= parked.Count) continue;
+                var t = parked[i];
+                var m = meters[i];
+                while (m.childCount < t.Capacity) Add(m, "slot");
+                var dish = Resources.Load<Texture2D>($"UI/dish_{t.Color.Name()}");
+                for (var slot = 0; slot < m.childCount; slot++)
+                {
+                    var s = m[slot];
+                    s.style.display = slot < t.Capacity ? DisplayStyle.Flex : DisplayStyle.None;
+                    s.style.backgroundImage = slot < t.Filled ? dish : null;
+                    s.EnableInClassList("full", slot < t.Filled);
+                    s.style.width = s.style.height = size;
+                    s.style.borderTopLeftRadius = s.style.borderTopRightRadius = s.style.borderBottomLeftRadius = s.style.borderBottomRightRadius = size / 2;
+                }
+                var at = ToPanel(cam, board.TrayPos(t.BayIndex.Value, board.TraySlots) + new Vector3(0, 0, -0.62f));
+                m.style.left = at.x - t.Capacity * (size + 2) / 2;
+                m.style.top = at.y;
+            }
+
+            // Floating texts rise and fade over 1.2 s.
+            for (var i = floats.Count - 1; i >= 0; i--)
+            {
+                var (l, at, born) = floats[i];
+                var age = (Time.time - born) / 1.2f;
+                if (age >= 1)
+                {
+                    l.RemoveFromHierarchy();
+                    floats.RemoveAt(i);
+                    continue;
+                }
+                var p = ToPanel(cam, at);
+                l.style.left = p.x;
+                l.style.top = p.y - 26 * age;
+                l.style.opacity = age < 0.8f ? 1 : (1 - age) / 0.2f;
+            }
+            combo.style.display = Time.time < comboUntil ? DisplayStyle.Flex : DisplayStyle.None;
+            var k = 1 - Mathf.Clamp01((comboUntil - Time.time) / 1.4f);
+            combo.style.scale = new Scale(Vector3.one * (k < 0.15f ? Mathf.Lerp(0.3f, 1.15f, k / 0.15f) : 1));
+
+            bestRush = Mathf.Max(bestRush, g.Crowd.Streak);
+            var over = c.Phase != Phase.Playing && !g.Busy;
+            shade.style.display = over ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!over) overAt = -1;
+            else
+            {
+                if (overAt < 0) overAt = Time.time;
+                var won = c.Phase == Phase.Won;
+                shade.EnableInClassList("won", won);
+                winView.style.display = won ? DisplayStyle.Flex : DisplayStyle.None;
+                loseView.style.display = won ? DisplayStyle.None : DisplayStyle.Flex;
+                // The card pops in, and the confetti drifts and turns.
+                var a = Mathf.Clamp01((Time.time - overAt) / 0.3f);
+                var pop = a < 1 ? Mathf.Lerp(0.6f, 1.06f, a) : 1 + 0.06f * Mathf.Exp(-(Time.time - overAt - 0.3f) * 10);
+                (won ? winCard : loseCard).style.scale = new Scale(Vector3.one * pop);
+                (won ? winCard : loseCard).style.opacity = a;
+                for (var i = 0; i < confetti.Count; i++)
+                {
+                    var tt = Time.time + i * 0.7f;
+                    confetti[i].style.translate = new Translate(Mathf.Sin(tt * 1.3f) * 6, Mathf.Sin(tt * 0.9f) * 8);
+                    confetti[i].style.rotate = new Rotate(Mathf.Sin(tt) * 40 + i * 25);
+                }
+                if (won)
+                {
+                    sub.text = $"All {c.Trucks.Count} trucks served. The crowd loved it.";
+                    statTips.text = $"+{g.Crowd.Tips}";
+                    statServed.text = $"{c.Trucks.Count}";
+                    statRush.text = bestRush >= 2 ? $"x{bestRush}" : "-";
+                    var crates = g.CrateProgress; // after this win: 0 means the crate just filled
+                    crateText.text = crates == 0 ? "Mystery crate filled!" : $"Mystery crate  {crates}/3 · opens in {3 - crates} more";
+                    crateFill.style.width = Length.Percent(crates == 0 ? 100 : 100f * crates / 3);
+                    nextSub.text = g.HasNextLevel ? $"Level {g.LevelId + 1}" : "Last level · play again";
+                }
+                else
+                {
+                    var clogged = false;
+                    var left = 0;
+                    foreach (var t in c.Trucks)
+                    {
+                        clogged |= t.BayIndex != null && t.Filled >= t.Capacity;
+                        if (!t.Departed) left++;
+                    }
+                    loseSub.text = (clogged ? "The trays filled up." : "No truck can reach a tray.") + (left == 1 ? " Only 1 truck left." : $" {left} trucks left.");
+                    loseTip.text = clogged
+                        ? "Tip: a parked truck waits for its customer. Serve the front of the line first" + (c.ExtraBayAvailable ? ", or use +Tray." : ".")
+                        : "Tip: undo and clear a lane before you park more trucks.";
+                    // The dishes of the trucks still waiting, up to four.
+                    if (stuck.childCount == 0)
+                    {
+                        foreach (var t in c.Trucks)
+                        {
+                            if (t.Departed || stuck.childCount == 4) continue;
+                            var d = Add(stuck, "stuckdish");
+                            d.style.backgroundImage = Resources.Load<Texture2D>($"UI/dish_{t.Color.Name()}");
+                        }
+                    }
+                }
+            }
+            if (!over) stuck.Clear();
+        }
+
+        /// <summary>Keep the bars clear of the notch / Dynamic Island and the home indicator.</summary>
+        void SafeArea()
+        {
+            var size = root.panel.visualTree.layout.size;
+            if (float.IsNaN(size.y) || size.y <= 0) return;
+            var px = size.y / Screen.height;
+            var sa = Screen.safeArea;
+            var topInset = (Screen.height - sa.yMax) * px;
+            var bottomInset = sa.y * px;
+            top.style.top = 10 + topInset;
+            tip.style.top = 10 + topInset + 50; // under the top bar: over the kitchen for a few seconds, never over the queue's orders
+            tip.style.bottom = StyleKeyword.Auto;
+            tools.style.bottom = Mathf.Max(28, bottomInset + 16); // room for the labels under the buttons
+        }
+
+        /// <summary>A label pinned to a world point, centred on it, under the win / lose card.</summary>
+        Label Pin(string classes)
+        {
+            var l = Text(root, "", classes);
+            l.PlaceBehind(shade);
+            l.pickingMode = PickingMode.Ignore;
+            l.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50));
+            return l;
+        }
+
+        /// <summary>The hearts box shakes red (mood lost) or pops (mood gained).</summary>
+        public void Mood(bool lost)
+        {
+            mb.EnableInClassList("sad", lost);
+            moodAt = Time.time;
+            moodLost = lost;
+        }
+
+        public void Float(Vector3 world, string text, string cls = null)
+        {
+            var l = Text(root, text, "float");
+            if (cls != null) l.AddToClassList(cls);
+            if (cls is "sad" or "love")
+            {
+                // The fonts have no heart glyph: a heart icon after the number.
+                var h = new VisualElement();
+                h.AddToClassList("fheart");
+                h.style.backgroundImage = Resources.Load<Texture2D>("UI/icon_heart_on");
+                l.Add(h);
+            }
+            l.PlaceBehind(shade); // under the win / lose card
+            l.pickingMode = PickingMode.Ignore;
+            l.style.translate = new Translate(Length.Percent(-50), 0);
+            // Floats born together at one spot stack upward instead of printing over each other.
+            var stack = 0;
+            foreach (var (_, w, b) in floats) if (Time.time - b < 0.6f && (w - world).sqrMagnitude < 1.5f) stack++;
+            world += Vector3.up * 0.42f * stack;
+            floats.Add((l, world, Time.time));
+        }
+
+        VisualElement mb, tipsRow, coinIcon;
+        readonly List<(VisualElement e, Vector2 from, float born, int value)> coins = new();
+        int pendingTips;
+        float coinPopAt = -10;
+
+        /// <summary>The serve reward: a few coins arc from the customer up to the coin counter, which ticks and pops as they land.</summary>
+        public void Coins(Camera cam, Vector3 world, int tip)
+        {
+            if (tip <= 0 || root.panel == null) return;
+            var from = ToPanel(cam, world);
+            var n = Mathf.Clamp(tip, 1, 6);
+            for (var i = 0; i < n; i++)
+            {
+                var e = Add(root, "coinfly");
+                e.pickingMode = PickingMode.Ignore;
+                e.PlaceBehind(paused);
+                e.style.display = DisplayStyle.None;
+                var jitter = new Vector2(UnityEngine.Random.Range(-14f, 14f), UnityEngine.Random.Range(-8f, 8f));
+                coins.Add((e, from + jitter, Time.time + i * 0.08f, tip / n + (i < tip % n ? 1 : 0)));
+            }
+            pendingTips += tip;
+        }
+
+        void FlyCoins()
+        {
+            var to = coinIcon.worldBound.center;
+            for (var i = coins.Count - 1; i >= 0; i--)
+            {
+                var (e, from, born, value) = coins[i];
+                var age = (Time.time - born) / 0.7f;
+                if (age < 0) continue;
+                if (age >= 1)
+                {
+                    e.RemoveFromHierarchy();
+                    coins.RemoveAt(i);
+                    pendingTips -= value;
+                    coinPopAt = Time.time;
+                    Feel.Play("coin", 1 + (coins.Count % 4) * 0.06f, 0.5f);
+                    continue;
+                }
+                e.style.display = DisplayStyle.Flex;
+                var k = age * age * (3 - 2 * age); // ease in-out
+                var p = Vector2.Lerp(from, to, k) + Vector2.down * (90 * 4 * age * (1 - age)); // arc up first
+                e.style.left = p.x;
+                e.style.top = p.y;
+                e.style.scale = new Scale(Vector3.one * Mathf.Lerp(1.3f, 0.8f, age));
+            }
+            var pt = Time.time - coinPopAt;
+            tipsRow.style.scale = new Scale(Vector3.one * (pt < 0.18f ? 1 + Mathf.Sin(pt / 0.18f * Mathf.PI) * 0.25f : 1));
+        }
+        float moodAt = -10;
+        bool moodLost;
+
+        public void Combo(string text)
+        {
+            combo.text = text;
+            comboUntil = Time.time + 1.4f;
+        }
+
+        /// <summary>World point to HUD coordinates, via the viewport so it also holds when rendering into a texture.</summary>
+        Vector2 ToPanel(Camera cam, Vector3 world)
+        {
+            var v = cam.WorldToViewportPoint(world);
+            var size = root.panel.visualTree.layout.size;
+            return new Vector2(v.x * size.x, (1 - v.y) * size.y);
+        }
+
+        VisualElement MakeBubble()
+        {
+            var b = Add(root, "order");
+            b.PlaceBehind(shade);
+            b.style.translate = new Translate(Length.Percent(-50), Length.Percent(-100));
+            b.pickingMode = PickingMode.Ignore;
+            Add(b, "tail");
+            Add(b, "dish icon");
+            Text(b, "NEXT", "tag bold");
+            Text(b, "x3", "mult bold");
+            foreach (var e in b.Children()) e.pickingMode = PickingMode.Ignore;
+            return b;
+        }
+
+        static Label Stat(VisualElement parent, string key)
+        {
+            var box = Add(parent, "stat");
+            Text(box, key, "statkey bold");
+            return Text(box, "", "statval");
+        }
+
+        VisualElement Tool(VisualElement parent, string icon, string text, string badge, Action click)
+        {
+            var t = Add(parent, $"chunk tool t-{icon}");
+            Icon(t, icon);
+            if (text != null) Text(t, text, "label bold");
+            if (badge != null) Text(t, badge, "badge bold");
+            t.RegisterCallback<ClickEvent>(_ => click());
+            return t;
+        }
+
+        static VisualElement Add(VisualElement parent, string classes)
+        {
+            var e = new VisualElement();
+            foreach (var c in classes.Split(' ')) e.AddToClassList(c);
+            parent.Add(e);
+            return e;
+        }
+
+        static Label Text(VisualElement parent, string text, string classes)
+        {
+            var l = new Label(text);
+            foreach (var c in classes.Split(' ')) l.AddToClassList(c);
+            parent.Add(l);
+            return l;
+        }
+
+        static VisualElement Icon(VisualElement parent, string name, string extra = null)
+        {
+            var e = Add(parent, extra == null ? "icon" : $"icon {extra}");
+            e.style.backgroundImage = Resources.Load<Texture2D>($"UI/icon_{name}");
+            e.pickingMode = PickingMode.Ignore;
+            return e;
+        }
+    }
+}

@@ -2,147 +2,279 @@
   "id": 26,
   "band": "easy",
   "bays": 4,
-  "gridWidth": 6,
-  "gridHeight": 5,
+  "gridWidth": 7,
+  "gridHeight": 9,
   "trucks": [
     {
-      "x": 0,
-      "y": 2,
+      "x": 6,
+      "y": 5,
       "facing": "E",
-      "color": "blue",
-      "capacity": 4,
-      "length": 1
+      "color": "red",
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
     },
     {
-      "x": 2,
-      "y": 4,
-      "facing": "E",
+      "x": 1,
+      "y": 8,
+      "facing": "W",
       "color": "yellow",
-      "capacity": 4,
-      "length": 1
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 3,
+      "y": 7,
+      "facing": "S",
+      "color": "blue",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
     },
     {
       "x": 5,
-      "y": 0,
-      "facing": "E",
-      "color": "green",
-      "capacity": 4,
-      "length": 2
+      "y": 2,
+      "facing": "N",
+      "color": "blue",
+      "capacity": 3,
+      "length": 3,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 0,
+      "y": 5,
+      "facing": "W",
+      "color": "purple",
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 0,
+      "y": 7,
+      "facing": "W",
+      "color": "yellow",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
     },
     {
       "x": 2,
+      "y": 1,
+      "facing": "W",
+      "color": "purple",
+      "capacity": 3,
+      "length": 3,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 0,
       "y": 0,
-      "facing": "E",
-      "color": "red",
+      "facing": "N",
+      "color": "green",
       "capacity": 2,
-      "length": 1
+      "length": 3,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 4,
+      "y": 8,
+      "facing": "E",
+      "color": "green",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
     },
     {
       "x": 4,
       "y": 2,
-      "facing": "E",
-      "color": "green",
-      "capacity": 3,
-      "length": 1
-    },
-    {
-      "x": 5,
-      "y": 2,
-      "facing": "E",
-      "color": "yellow",
-      "capacity": 3,
-      "length": 1
-    },
-    {
-      "x": 3,
-      "y": 0,
       "facing": "N",
-      "color": "blue",
-      "capacity": 4,
-      "length": 1
-    },
-    {
-      "x": 5,
-      "y": 4,
-      "facing": "S",
-      "color": "red",
-      "capacity": 3,
-      "length": 1
+      "color": "green",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
     },
     {
       "x": 1,
-      "y": 2,
+      "y": 0,
+      "facing": "N",
+      "color": "red",
+      "capacity": 1,
+      "length": 2,
+      "frozen": 5,
+      "hidden": false
+    },
+    {
+      "x": 2,
+      "y": 5,
+      "facing": "N",
+      "color": "green",
+      "capacity": 3,
+      "length": 3,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 1,
+      "y": 4,
       "facing": "S",
-      "color": "purple",
-      "capacity": 5,
-      "length": 2
+      "color": "red",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 1,
+      "y": 6,
+      "facing": "E",
+      "color": "blue",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 6,
+      "y": 6,
+      "facing": "E",
+      "color": "blue",
+      "capacity": 3,
+      "length": 3,
+      "frozen": 0,
+      "hidden": false
     },
     {
       "x": 3,
-      "y": 4,
+      "y": 2,
       "facing": "E",
       "color": "purple",
-      "capacity": 4,
-      "length": 1
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 6,
+      "y": 4,
+      "facing": "S",
+      "color": "red",
+      "capacity": 2,
+      "length": 3,
+      "frozen": 3,
+      "hidden": false
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "facing": "E",
+      "color": "yellow",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "facing": "W",
+      "color": "yellow",
+      "capacity": 2,
+      "length": 3,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 6,
+      "y": 8,
+      "facing": "E",
+      "color": "purple",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 3,
+      "hidden": false
     }
   ],
   "blockers": [],
   "sand": [
     {
       "cells": [
-        "yellow",
-        "yellow",
-        "yellow",
-        "yellow",
         "blue",
         "blue",
-        "purple"
-      ]
-    },
-    {
-      "cells": []
-    },
-    {
-      "cells": [
-        "purple",
-        "purple",
+        "blue",
+        "yellow",
         "green",
         "green",
-        "green",
-        "green",
-        "purple",
-        "purple",
-        "purple",
-        "yellow"
+        "blue",
+        "blue",
+        "red",
+        "blue"
       ]
     },
     {
       "cells": [
         "yellow",
+        "purple",
+        "purple",
         "yellow",
-        "blue",
-        "blue",
-        "red",
-        "red",
-        "purple",
-        "purple",
-        "purple"
+        "yellow",
+        "green",
+        "green"
       ]
     },
     {
       "cells": [
         "green",
+        "yellow",
+        "yellow",
         "green",
+        "blue",
+        "blue",
         "green",
+        "red"
+      ]
+    },
+    {
+      "cells": [
+        "red",
+        "purple",
+        "purple",
         "blue",
         "blue",
-        "blue",
-        "blue",
+        "green"
+      ]
+    },
+    {
+      "cells": [
+        "purple",
+        "purple",
         "red",
         "red",
+        "purple",
+        "yellow",
+        "yellow",
+        "green",
         "red"
       ]
     }
   ],
-  "tutorial": ""
+  "tutorial": "",
+  "world": "snow",
+  "tide": {
+    "rows": 0,
+    "period": 0
+  },
+  "gates": [],
+  "window": 3
 }

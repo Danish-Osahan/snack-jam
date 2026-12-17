@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": 56,
+  "world": "park",
+  "band": "medium",
+  "bays": 4,
+  "gridWidth": 7,
+  "gridHeight": 9,
+  "trucks": [
+    { "x": 3, "y": 0, "facing": "N", "color": "purple", "capacity": 2, "length": 2 },
+    { "x": 6, "y": 7, "facing": "S", "color": "green", "capacity": 2, "length": 2, "hidden": true },
+    { "x": 3, "y": 7, "facing": "E", "color": "blue", "capacity": 1, "length": 2 },
+    { "x": 6, "y": 2, "facing": "E", "color": "yellow", "capacity": 2, "length": 2 },
+    { "x": 3, "y": 4, "facing": "S", "color": "red", "capacity": 3, "length": 3 },
+    { "x": 6, "y": 0, "facing": "N", "color": "green", "capacity": 2, "length": 2 },
+    { "x": 1, "y": 0, "facing": "E", "color": "yellow", "capacity": 1, "length": 2, "hidden": true },
+    { "x": 3, "y": 5, "facing": "W", "color": "yellow", "capacity": 2, "length": 2, "hidden": true },
+    { "x": 1, "y": 4, "facing": "N", "color": "purple", "capacity": 1, "length": 2 },
+    { "x": 5, "y": 0, "facing": "N", "color": "red", "capacity": 1, "length": 2 },
+    { "x": 4, "y": 7, "facing": "S", "color": "blue", "capacity": 2, "length": 2, "hidden": true },
+    { "x": 2, "y": 1, "facing": "E", "color": "purple", "capacity": 2, "length": 2 },
+    { "x": 6, "y": 5, "facing": "E", "color": "purple", "capacity": 1, "length": 2 },
+    { "x": 0, "y": 8, "facing": "W", "color": "yellow", "capacity": 1, "length": 2 },
+    { "x": 4, "y": 8, "facing": "E", "color": "green", "capacity": 1, "length": 2 },
+    { "x": 4, "y": 0, "facing": "N", "color": "blue", "capacity": 2, "length": 3 },
+    { "x": 1, "y": 2, "facing": "N", "color": "green", "capacity": 2, "length": 2, "hidden": true },
+    { "x": 0, "y": 6, "facing": "S", "color": "blue", "capacity": 1, "length": 2 },
+    { "x": 6, "y": 8, "facing": "E", "color": "red", "capacity": 2, "length": 2 },
+    { "x": 2, "y": 6, "facing": "W", "color": "red", "capacity": 1, "length": 2 }
+  ],
+  "blockers": [],
+  "sand": {
+    "width": 5,
+    "columns": [
+      ["red", "green", "red"],
+      ["green", "green", "blue", "yellow", "red", "red", "red", "green"],
+      ["blue", "blue", "red"],
+      ["yellow", "blue", "yellow", "purple", "purple", "blue", "yellow", "blue"],
+      ["purple", "green", "purple", "purple", "green", "green", "purple", "red", "yellow", "yellow"]
+    ]
+  },
+  "tutorial": null,
+  "window": 3,
+  "gates": [
+    { "x": 2, "y": 5, "opens": 2 }
+  ],
+  "meta": {
+    "source": "generated",
+    "seed": 560000
+  }
+}

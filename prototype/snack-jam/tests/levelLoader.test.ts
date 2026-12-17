@@ -22,7 +22,7 @@ describe("loadLevel", () => {
 
   it("rejects a long truck whose tail leaves the grid", () => {
     expect(() =>
-      loadLevel({ ...level01, trucks: [{ x: 0, y: 2, facing: "N", color: "red", capacity: 1, length: 2 }] }),
+      loadLevel({ ...level01, trucks: [{ x: 0, y: 3, facing: "N", color: "red", capacity: 1, length: 2 }] }),
     ).toThrow(/outside grid/);
   });
 

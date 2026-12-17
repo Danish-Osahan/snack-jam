@@ -1,35 +1,42 @@
 {
   "schema": 2,
   "id": 13,
+  "world": "beach",
   "band": "medium",
   "bays": 3,
   "gridWidth": 5,
-  "gridHeight": 4,
+  "gridHeight": 7,
   "trucks": [
-    { "x": 3, "y": 0, "facing": "E", "color": "green", "capacity": 2 },
-    { "x": 1, "y": 0, "facing": "S", "color": "yellow", "capacity": 3 },
-    { "x": 0, "y": 0, "facing": "E", "color": "red", "capacity": 2 },
-    { "x": 1, "y": 1, "facing": "E", "color": "blue", "capacity": 3 },
-    { "x": 2, "y": 0, "facing": "N", "color": "blue", "capacity": 2 },
-    { "x": 4, "y": 2, "facing": "S", "color": "yellow", "capacity": 4 },
-    { "x": 4, "y": 1, "facing": "S", "color": "green", "capacity": 3 },
-    { "x": 4, "y": 0, "facing": "S", "color": "red", "capacity": 2 }
+    { "x": 4, "y": 1, "facing": "E", "color": "red", "capacity": 2, "length": 2 },
+    { "x": 3, "y": 2, "facing": "W", "color": "yellow", "capacity": 2, "length": 2 },
+    { "x": 0, "y": 2, "facing": "S", "color": "blue", "capacity": 2, "length": 2 },
+    { "x": 1, "y": 2, "facing": "W", "color": "red", "capacity": 2, "length": 2 },
+    { "x": 4, "y": 4, "facing": "N", "color": "blue", "capacity": 1, "length": 2 },
+    { "x": 2, "y": 0, "facing": "N", "color": "yellow", "capacity": 1, "length": 2 },
+    { "x": 4, "y": 3, "facing": "E", "color": "green", "capacity": 1, "length": 2 },
+    { "x": 0, "y": 4, "facing": "S", "color": "green", "capacity": 1, "length": 2 },
+    { "x": 0, "y": 6, "facing": "S", "color": "yellow", "capacity": 2, "length": 2 },
+    { "x": 2, "y": 4, "facing": "E", "color": "red", "capacity": 1, "length": 2 },
+    { "x": 4, "y": 0, "facing": "E", "color": "blue", "capacity": 2, "length": 2 },
+    { "x": 1, "y": 6, "facing": "S", "color": "green", "capacity": 2, "length": 2 }
   ],
   "blockers": [
-    { "x": 3, "y": 2 }
+    { "x": 1, "y": 1 },
+    { "x": 3, "y": 6 }
   ],
   "sand": {
     "width": 4,
     "columns": [
-      ["yellow", "yellow", "green", "green", "yellow"],
-      ["red", "blue", "blue", "red", "red", "green", "green", "green"],
-      ["yellow", "yellow", "yellow", "blue"],
-      ["blue", "blue", "red", "yellow"]
+      ["yellow", "yellow", "blue", "red", "red", "red"],
+      ["blue", "blue", "green"],
+      ["green", "green", "green", "yellow", "yellow"],
+      ["yellow", "blue", "red", "red", "blue"]
     ]
   },
   "tutorial": null,
+  "window": 3,
   "meta": {
     "source": "generated",
-    "seed": 130005
+    "seed": 130000
   }
 }

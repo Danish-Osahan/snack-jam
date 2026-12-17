@@ -1,0 +1,253 @@
+{
+  "id": 55,
+  "band": "easy",
+  "bays": 4,
+  "gridWidth": 7,
+  "gridHeight": 9,
+  "trucks": [
+    {
+      "x": 5,
+      "y": 2,
+      "facing": "E",
+      "color": "green",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "facing": "E",
+      "color": "red",
+      "capacity": 3,
+      "length": 3,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 5,
+      "y": 4,
+      "facing": "N",
+      "color": "blue",
+      "capacity": 2,
+      "length": 3,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 3,
+      "y": 6,
+      "facing": "S",
+      "color": "blue",
+      "capacity": 2,
+      "length": 3,
+      "hidden": true,
+      "frozen": 0
+    },
+    {
+      "x": 4,
+      "y": 7,
+      "facing": "E",
+      "color": "green",
+      "capacity": 2,
+      "length": 2,
+      "hidden": true,
+      "frozen": 0
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "facing": "N",
+      "color": "yellow",
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "facing": "N",
+      "color": "purple",
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 6,
+      "y": 6,
+      "facing": "S",
+      "color": "purple",
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "facing": "E",
+      "color": "blue",
+      "capacity": 1,
+      "length": 2,
+      "hidden": true,
+      "frozen": 0
+    },
+    {
+      "x": 2,
+      "y": 6,
+      "facing": "E",
+      "color": "red",
+      "capacity": 3,
+      "length": 3,
+      "hidden": true,
+      "frozen": 0
+    },
+    {
+      "x": 4,
+      "y": 8,
+      "facing": "W",
+      "color": "red",
+      "capacity": 2,
+      "length": 3,
+      "hidden": true,
+      "frozen": 0
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "facing": "W",
+      "color": "green",
+      "capacity": 2,
+      "length": 3,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "facing": "N",
+      "color": "yellow",
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "facing": "N",
+      "color": "purple",
+      "capacity": 3,
+      "length": 3,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 2,
+      "y": 8,
+      "facing": "W",
+      "color": "red",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "facing": "W",
+      "color": "yellow",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 6,
+      "y": 7,
+      "facing": "E",
+      "color": "blue",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    }
+  ],
+  "blockers": [],
+  "sand": [
+    {
+      "cells": [
+        "green",
+        "green",
+        "red",
+        "red",
+        "blue",
+        "blue"
+      ]
+    },
+    {
+      "cells": [
+        "red",
+        "blue",
+        "blue",
+        "yellow",
+        "yellow",
+        "blue",
+        "blue",
+        "green",
+        "green"
+      ]
+    },
+    {
+      "cells": [
+        "purple",
+        "red",
+        "red",
+        "green",
+        "green",
+        "blue"
+      ]
+    },
+    {
+      "cells": [
+        "yellow",
+        "purple",
+        "purple",
+        "red",
+        "red",
+        "red",
+        "red"
+      ]
+    },
+    {
+      "cells": [
+        "yellow",
+        "purple",
+        "red",
+        "purple"
+      ]
+    }
+  ],
+  "tutorial": "",
+  "world": "park",
+  "tide": {
+    "rows": 0,
+    "period": 0
+  },
+  "gates": [
+    {
+      "x": 1,
+      "y": 8,
+      "opens": 3
+    },
+    {
+      "x": 0,
+      "y": 8,
+      "opens": 1
+    }
+  ],
+  "window": 3
+}

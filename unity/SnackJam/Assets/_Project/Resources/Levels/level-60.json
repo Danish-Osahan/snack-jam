@@ -1,0 +1,282 @@
+{
+  "id": 60,
+  "band": "hard",
+  "bays": 4,
+  "gridWidth": 7,
+  "gridHeight": 9,
+  "trucks": [
+    {
+      "x": 4,
+      "y": 5,
+      "facing": "S",
+      "color": "purple",
+      "capacity": 3,
+      "length": 3,
+      "hidden": true,
+      "frozen": 0
+    },
+    {
+      "x": 2,
+      "y": 8,
+      "facing": "S",
+      "color": "purple",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "facing": "S",
+      "color": "blue",
+      "capacity": 2,
+      "length": 2,
+      "hidden": true,
+      "frozen": 0
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "facing": "N",
+      "color": "red",
+      "capacity": 2,
+      "length": 3,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "facing": "N",
+      "color": "blue",
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 5,
+      "y": 8,
+      "facing": "S",
+      "color": "yellow",
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "facing": "E",
+      "color": "purple",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 0,
+      "y": 4,
+      "facing": "W",
+      "color": "red",
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 0,
+      "y": 8,
+      "facing": "W",
+      "color": "red",
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "facing": "N",
+      "color": "yellow",
+      "capacity": 2,
+      "length": 2,
+      "hidden": true,
+      "frozen": 0
+    },
+    {
+      "x": 1,
+      "y": 7,
+      "facing": "E",
+      "color": "green",
+      "capacity": 2,
+      "length": 2,
+      "hidden": true,
+      "frozen": 0
+    },
+    {
+      "x": 6,
+      "y": 5,
+      "facing": "N",
+      "color": "blue",
+      "capacity": 2,
+      "length": 2,
+      "hidden": true,
+      "frozen": 0
+    },
+    {
+      "x": 3,
+      "y": 8,
+      "facing": "S",
+      "color": "green",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "facing": "W",
+      "color": "red",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 6,
+      "y": 3,
+      "facing": "E",
+      "color": "green",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 1,
+      "y": 6,
+      "facing": "W",
+      "color": "yellow",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "facing": "W",
+      "color": "yellow",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 6,
+      "y": 4,
+      "facing": "E",
+      "color": "blue",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "facing": "W",
+      "color": "purple",
+      "capacity": 2,
+      "length": 3,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 0,
+      "y": 5,
+      "facing": "W",
+      "color": "green",
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    }
+  ],
+  "blockers": [],
+  "sand": [
+    {
+      "cells": [
+        "purple",
+        "purple",
+        "green",
+        "green",
+        "green",
+        "blue",
+        "blue"
+      ]
+    },
+    {
+      "cells": [
+        "green",
+        "yellow",
+        "yellow",
+        "blue",
+        "blue",
+        "yellow",
+        "green",
+        "green",
+        "red",
+        "red"
+      ]
+    },
+    {
+      "cells": [
+        "purple",
+        "blue",
+        "yellow",
+        "green",
+        "yellow",
+        "purple",
+        "purple",
+        "purple",
+        "purple"
+      ]
+    },
+    {
+      "cells": [
+        "red",
+        "yellow",
+        "yellow"
+      ]
+    },
+    {
+      "cells": [
+        "blue",
+        "red",
+        "purple",
+        "red",
+        "purple",
+        "red",
+        "blue"
+      ]
+    }
+  ],
+  "tutorial": "",
+  "world": "park",
+  "tide": {
+    "rows": 0,
+    "period": 0
+  },
+  "gates": [
+    {
+      "x": 4,
+      "y": 7,
+      "opens": 1
+    }
+  ],
+  "window": 3
+}

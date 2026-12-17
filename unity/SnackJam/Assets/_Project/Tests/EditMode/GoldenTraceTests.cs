@@ -20,7 +20,7 @@ namespace SnackJam.Tests
         [Serializable]
         class Step
         {
-            public string action, reason, stateKey, phase, queue, vip;
+            public string action, reason, stateKey, phase, queue, vip, hidden;
             public bool ok;
             public Ev[] events;
             public int mood, tips;
@@ -107,6 +107,7 @@ namespace SnackJam.Tests
                 Assert.AreEqual(s.vip, string.Join(",", crowd.Vip.Select(v => v ? 1 : 0)), $"{at}: vip");
                 Assert.AreEqual(s.mood, crowd.Mood, $"{at}: mood");
                 Assert.AreEqual(s.tips, crowd.Tips, $"{at}: tips");
+                Assert.AreEqual(s.hidden, string.Join(",", c.Trucks.Where(t => c.IsHidden(t.Id)).Select(t => t.Id)), $"{at}: hidden");
             }
         }
     }

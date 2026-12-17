@@ -2,16 +2,18 @@
   "id": 1,
   "band": "tutorial",
   "bays": 2,
-  "gridWidth": 3,
-  "gridHeight": 3,
+  "gridWidth": 4,
+  "gridHeight": 4,
   "trucks": [
     {
       "x": 1,
-      "y": 2,
+      "y": 1,
       "facing": "N",
       "color": "red",
       "capacity": 2,
-      "length": 1
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
     }
   ],
   "blockers": [],
@@ -23,5 +25,12 @@
       ]
     }
   ],
-  "tutorial": "Tap the truck. It parks in a bay and fills up with its color."
+  "tutorial": "Tap the truck. It parks in a bay and fills up with its color.",
+  "world": "night",
+  "tide": {
+    "rows": 0,
+    "period": 0
+  },
+  "gates": [],
+  "window": 0
 }

@@ -1,0 +1,45 @@
+{
+  "schema": 2,
+  "id": 31,
+  "world": "park",
+  "band": "easy",
+  "bays": 4,
+  "gridWidth": 6,
+  "gridHeight": 9,
+  "trucks": [
+    { "x": 2, "y": 8, "facing": "W", "color": "red", "capacity": 2, "length": 2 },
+    { "x": 1, "y": 8, "facing": "S", "color": "green", "capacity": 2, "length": 2 },
+    { "x": 3, "y": 0, "facing": "W", "color": "red", "capacity": 2, "length": 2 },
+    { "x": 1, "y": 2, "facing": "N", "color": "red", "capacity": 2, "length": 3 },
+    { "x": 1, "y": 0, "facing": "N", "color": "blue", "capacity": 2, "length": 2 },
+    { "x": 4, "y": 1, "facing": "N", "color": "purple", "capacity": 1, "length": 2 },
+    { "x": 2, "y": 1, "facing": "N", "color": "purple", "capacity": 2, "length": 3 },
+    { "x": 0, "y": 8, "facing": "S", "color": "blue", "capacity": 2, "length": 2 },
+    { "x": 0, "y": 5, "facing": "W", "color": "yellow", "capacity": 2, "length": 3 },
+    { "x": 3, "y": 3, "facing": "W", "color": "blue", "capacity": 2, "length": 2 },
+    { "x": 0, "y": 6, "facing": "W", "color": "green", "capacity": 2, "length": 2 },
+    { "x": 0, "y": 0, "facing": "N", "color": "yellow", "capacity": 1, "length": 2 },
+    { "x": 0, "y": 2, "facing": "N", "color": "green", "capacity": 3, "length": 3 },
+    { "x": 4, "y": 4, "facing": "N", "color": "yellow", "capacity": 1, "length": 2 }
+  ],
+  "blockers": [],
+  "sand": {
+    "width": 5,
+    "columns": [
+      ["green", "green", "green", "purple", "yellow", "blue", "blue", "green"],
+      ["yellow", "red", "green"],
+      ["red", "red", "purple", "purple", "blue", "blue"],
+      ["yellow", "green", "green", "red", "red", "red"],
+      ["blue", "blue", "yellow"]
+    ]
+  },
+  "tutorial": "Barrier! It lifts once the number of trucks shown have left the lot.",
+  "window": 3,
+  "gates": [
+    { "x": 2, "y": 0, "opens": 2 }
+  ],
+  "meta": {
+    "source": "generated",
+    "seed": 310000
+  }
+}

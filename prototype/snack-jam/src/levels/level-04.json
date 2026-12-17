@@ -1,13 +1,14 @@
 {
   "schema": 2,
   "id": 4,
+  "world": "night",
   "band": "tutorial",
   "bays": 1,
-  "gridWidth": 3,
-  "gridHeight": 3,
+  "gridWidth": 4,
+  "gridHeight": 4,
   "trucks": [
-    { "x": 0, "y": 2, "facing": "N", "color": "red", "capacity": 2 },
-    { "x": 2, "y": 2, "facing": "N", "color": "green", "capacity": 1 }
+    { "x": 0, "y": 1, "facing": "N", "color": "red", "capacity": 2, "length": 2 },
+    { "x": 3, "y": 1, "facing": "N", "color": "green", "capacity": 1, "length": 2 }
   ],
   "blockers": [],
   "sand": {

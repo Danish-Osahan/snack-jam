@@ -34,7 +34,13 @@ namespace SnackJam.Rules
         public int Capacity;
         /// <summary>Cells along the facing axis. (X, Y) is the front; the body trails behind.</summary>
         public int Length = 1;
+        /// <summary>Snowed in: cannot leave until this many trucks have left the lot. 0 = free.</summary>
+        public int Frozen;
+        /// <summary>Mystery truck: its dish is hidden until its road out is clear. Display only.</summary>
+        public bool Hidden;
     }
+
+    public enum World { Night, Beach, Snow, Park }
 
     public sealed class LevelDef
     {
@@ -48,6 +54,16 @@ namespace SnackJam.Rules
         public List<List<Dish>> Sand = new();
         public string Tutorial;
         public string Band;
+        /// <summary>Look of the level. Display only.</summary>
+        public World World;
+        /// <summary>Beach: bottom rows that flood while the tide is in; 0 = no tide.</summary>
+        public int TideRows;
+        /// <summary>The tide turns every this many trucks leaving the lot.</summary>
+        public int TidePeriod;
+        /// <summary>Serving window: only the first this-many customers can be served; 0 = no window.</summary>
+        public int Window;
+        /// <summary>Park: barriers on empty cells; each blocks the road until Opens trucks have left the lot.</summary>
+        public List<(int X, int Y, int Opens)> Gates = new();
     }
 
     public sealed class TruckState
@@ -58,6 +74,8 @@ namespace SnackJam.Rules
         public Dish Color;
         public int Capacity;
         public int Length;
+        public int Frozen;
+        public bool Hidden;
         public int Filled;
         public int? BayIndex;
         public bool Departed;
@@ -91,7 +109,7 @@ namespace SnackJam.Rules
     public sealed class TapResult
     {
         public bool Ok;
-        /// <summary>not_playing | invalid_truck | path_blocked | bays_full, or null when Ok.</summary>
+        /// <summary>not_playing | invalid_truck | path_blocked | snowed_in | flooded | gate_closed | bays_full, or null when Ok.</summary>
         public string Reason;
         public List<GameEvent> Events = new();
     }

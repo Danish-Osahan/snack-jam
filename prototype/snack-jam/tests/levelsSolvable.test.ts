@@ -13,8 +13,8 @@ const BAND_LIMITS: Record<string, [number, number]> = {
 };
 
 describe("levels", () => {
-  it("has 30 levels numbered 1..30", () => {
-    expect(LEVELS.map((l) => l.id)).toEqual(Array.from({ length: 30 }, (_, i) => i + 1));
+  it("has 60 levels numbered 1..60", () => {
+    expect(LEVELS.map((l) => l.id)).toEqual(Array.from({ length: 60 }, (_, i) => i + 1));
   });
 
   it.each(LEVELS.map((l) => [l.id, l] as const))("level %i is solvable without boosters", (_, level) => {

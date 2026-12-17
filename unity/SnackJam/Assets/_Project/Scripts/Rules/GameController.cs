@@ -9,6 +9,8 @@ namespace SnackJam.Rules
     /// - Trays are a shared buffer; a parked truck takes its dish from the bottom of ANY stand.
     /// - A truck leaves the lot by driving straight along its facing off any grid edge.
     /// - Lost when no truck can be deployed and Extra Bay cannot change that.
+    /// - Serving window (Level.Window &gt; 0): a full truck only leaves when its order is among the first Window
+    ///   customers of the queue (Crowd.Start, seeded by the level id); otherwise it waits on its tray.
     /// </summary>
     public sealed class GameController
     {
@@ -21,6 +23,7 @@ namespace SnackJam.Rules
         Stands stands;
         bool boosterUsed;
         List<string> history = new();
+        List<Dish> queue;
 
         public Phase Phase { get; private set; }
         public IReadOnlyList<TruckState> Trucks => trucks;
@@ -30,6 +33,13 @@ namespace SnackJam.Rules
         public bool ExtraBayAvailable => !boosterUsed;
         public bool CanUndo => history.Count > 0;
         public List<List<Dish>> StandColumns => stands.ToColumns();
+        public bool TideIn => parking.TideIn;
+        public int? TideTurnsIn => parking.TideTurnsIn;
+        public bool IsFlooded(int x, int y) => parking.IsFlooded(x, y);
+        /// <summary>Trucks that have left the lot so far; a truck is snowed in while Frozen &gt; Exits.</summary>
+        public int Exits => parking.Exits;
+        /// <summary>Orders still to serve, front first.</summary>
+        public IReadOnlyList<Dish> Queue => queue;
 
         GameController() { }
 
@@ -45,10 +55,13 @@ namespace SnackJam.Rules
                 Color = t.Color,
                 Capacity = t.Capacity,
                 Length = t.Length,
+                Frozen = t.Frozen,
+                Hidden = t.Hidden,
             }).ToList();
-            c.parking = new ParkingGrid(level.GridWidth, level.GridHeight, level.Blockers, c.trucks);
+            c.parking = new ParkingGrid(level.GridWidth, level.GridHeight, level.Blockers, c.trucks, level.TideRows, level.TidePeriod, level.Gates);
             c.bays = new Bays(level.Bays);
             c.stands = new Stands(level.Sand);
+            c.queue = Crowd.Start(level.Trucks.Select(t => t.Color), level.Id).Queue;
             c.RefreshPhase();
             return c;
         }
@@ -63,10 +76,22 @@ namespace SnackJam.Rules
             stands = stands.Clone(),
             boosterUsed = boosterUsed,
             history = new List<string>(history),
+            queue = new List<Dish>(queue),
             Phase = Phase,
         };
 
         public TruckState Truck(string id) => trucks.Find(t => t.Id == id);
+
+        /// <summary>A mystery truck shows its dish once nothing stands in its road (monotonic: trucks only leave, gates only open).</summary>
+        public bool IsHidden(string id)
+        {
+            var t = Truck(id);
+            if (t == null || !t.Hidden || t.Departed || t.BayIndex != null) return false;
+            var b = parking.ExitBlock(id);
+            return b == ParkingGrid.Block.Blocked || b == ParkingGrid.Block.Gated;
+        }
+
+        public bool GateClosed(int x, int y) => parking.GateClosed(x, y);
 
         /// <summary>Truck ids a tap would accept right now.</summary>
         public List<string> LegalTaps() => Phase != Phase.Playing || bays.IsFull ? new List<string>() : parking.Movable();
@@ -90,7 +115,13 @@ namespace SnackJam.Rules
             if (Phase != Phase.Playing) return Fail("not_playing");
             var truck = Truck(id);
             if (truck == null || truck.Departed || truck.BayIndex != null) return Fail("invalid_truck");
-            if (!parking.CanExit(id)) return Fail("path_blocked");
+            switch (parking.ExitBlock(id))
+            {
+                case ParkingGrid.Block.Blocked: return Fail("path_blocked");
+                case ParkingGrid.Block.Frozen: return Fail("snowed_in");
+                case ParkingGrid.Block.Flooded: return Fail("flooded");
+                case ParkingGrid.Block.Gated: return Fail("gate_closed");
+            }
             var bay = bays.TryAssign(id);
             if (bay == null) return Fail("bays_full");
 
@@ -120,6 +151,7 @@ namespace SnackJam.Rules
             stands = fresh.stands;
             boosterUsed = fresh.boosterUsed;
             history = fresh.history;
+            queue = fresh.queue;
             Phase = fresh.Phase;
             return true;
         }
@@ -155,6 +187,9 @@ namespace SnackJam.Rules
                     }
                     if (truck.Filled >= truck.Capacity)
                     {
+                        var order = queue.IndexOf(truck.Color);
+                        if (level.Window > 0 && (order < 0 || order >= level.Window)) continue; // waits for its customer
+                        if (order >= 0) queue.RemoveAt(order);
                         bays.Release(bay);
                         truck.BayIndex = null;
                         truck.Departed = true;

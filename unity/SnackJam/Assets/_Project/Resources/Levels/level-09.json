@@ -2,94 +2,148 @@
   "id": 9,
   "band": "easy",
   "bays": 3,
-  "gridWidth": 4,
-  "gridHeight": 4,
+  "gridWidth": 5,
+  "gridHeight": 7,
   "trucks": [
     {
-      "x": 1,
-      "y": 0,
+      "x": 0,
+      "y": 6,
       "facing": "S",
       "color": "green",
-      "capacity": 4,
-      "length": 1
-    },
-    {
-      "x": 0,
-      "y": 3,
-      "facing": "W",
-      "color": "red",
-      "capacity": 3,
-      "length": 1
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
     },
     {
       "x": 2,
       "y": 0,
-      "facing": "N",
+      "facing": "W",
       "color": "blue",
-      "capacity": 4,
-      "length": 1
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "facing": "W",
+      "color": "green",
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "facing": "W",
+      "color": "red",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 1,
+      "y": 5,
+      "facing": "W",
+      "color": "blue",
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
     },
     {
       "x": 3,
-      "y": 0,
+      "y": 5,
       "facing": "W",
       "color": "red",
-      "capacity": 4,
-      "length": 1
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
     },
     {
-      "x": 0,
-      "y": 2,
-      "facing": "S",
+      "x": 3,
+      "y": 6,
+      "facing": "E",
       "color": "green",
-      "capacity": 4,
-      "length": 1
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
     },
     {
-      "x": 0,
+      "x": 3,
+      "y": 2,
+      "facing": "N",
+      "color": "red",
+      "capacity": 1,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 4,
       "y": 0,
-      "facing": "S",
+      "facing": "N",
       "color": "blue",
-      "capacity": 3,
-      "length": 1
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "facing": "N",
+      "color": "red",
+      "capacity": 2,
+      "length": 2,
+      "frozen": 0,
+      "hidden": false
     }
   ],
   "blockers": [],
   "sand": [
     {
       "cells": [
-        "blue",
-        "blue",
-        "red",
-        "green",
-        "green",
-        "green",
-        "green"
-      ]
-    },
-    {
-      "cells": [
-        "red",
         "red",
         "blue",
-        "blue",
+        "green",
+        "green",
+        "red",
         "red",
         "red"
       ]
     },
     {
       "cells": [
+        "blue",
+        "green",
+        "blue",
+        "blue",
+        "blue",
+        "red"
+      ]
+    },
+    {
+      "cells": [
+        "green",
+        "green",
         "red",
-        "red",
-        "blue",
-        "blue",
-        "blue",
-        "green",
-        "green",
-        "green",
-        "green"
+        "red"
       ]
     }
   ],
-  "tutorial": ""
+  "tutorial": "",
+  "world": "night",
+  "tide": {
+    "rows": 0,
+    "period": 0
+  },
+  "gates": [],
+  "window": 3
 }

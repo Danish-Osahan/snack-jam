@@ -1,5 +1,7 @@
 import { truckCells } from "./parkingGrid";
-import type { Facing, IngredientColor, LevelDef, TruckDef } from "./types";
+import type { Facing, GateDef, IngredientColor, LevelDef, TideDef, TruckDef, World } from "./types";
+
+const WORLDS = new Set(["night", "beach", "snow", "park"]);
 
 const COLORS = new Set(["red", "blue", "green", "yellow", "purple"]);
 const FACINGS = new Set(["N", "E", "S", "W"]);
@@ -21,7 +23,16 @@ export function loadLevel(raw: unknown): LevelDef {
     ? o.blockers.map((b, i) => parseBlocker(b, i, gridWidth, gridHeight))
     : [];
 
-  const taken = new Set(blockers.map((b) => `${b.x},${b.y}`));
+  const gates: GateDef[] = Array.isArray(o.gates)
+    ? o.gates.map((g, i) => {
+        const at = parseBlocker(g, i, gridWidth, gridHeight);
+        const opens = num((g as Record<string, unknown>).opens, `gates[${i}].opens`);
+        if (opens < 1) throw new Error(`gates[${i}].opens must be >= 1`);
+        return { ...at, opens };
+      })
+    : [];
+
+  const taken = new Set([...blockers, ...gates].map((b) => `${b.x},${b.y}`));
   trucks.forEach((t, i) => {
     for (const c of truckCells({ ...t, length: t.length ?? 1 })) {
       if (c.x < 0 || c.y < 0 || c.x >= gridWidth || c.y >= gridHeight) {
@@ -42,6 +53,17 @@ export function loadLevel(raw: unknown): LevelDef {
   }
   const columns = sandRaw.columns.map((col, i) => parseColumn(col, i));
 
+  let tide: TideDef | undefined;
+  if (o.tide !== undefined) {
+    const t = o.tide as Record<string, unknown>;
+    tide = { rows: num(t?.rows, "tide.rows"), period: num(t?.period, "tide.period") };
+    if (tide.rows < 1 || tide.rows >= gridHeight) throw new Error("tide.rows must be 1 to gridHeight - 1");
+    if (tide.period < 1) throw new Error("tide.period must be >= 1");
+  }
+  const window = o.window === undefined ? undefined : num(o.window, "window");
+  if (window !== undefined && window < 1) throw new Error("window must be >= 1");
+  if (o.world !== undefined && !WORLDS.has(String(o.world))) throw new Error("world invalid");
+
   const tutorial = o.tutorial === null || o.tutorial === undefined ? null : String(o.tutorial);
 
   return {
@@ -53,6 +75,10 @@ export function loadLevel(raw: unknown): LevelDef {
     blockers,
     sand: { width, columns },
     tutorial,
+    ...(o.world !== undefined ? { world: String(o.world) as World } : {}),
+    ...(tide ? { tide } : {}),
+    ...(gates.length ? { gates } : {}),
+    ...(window !== undefined ? { window } : {}),
     band: typeof o.band === "string" ? o.band : undefined,
   };
 }
@@ -72,7 +98,9 @@ function parseTruck(raw: unknown, index: number, gw: number, gh: number): TruckD
   const capacity = num(t.capacity, `trucks[${index}].capacity`);
   if (capacity < 1) throw new Error(`trucks[${index}].capacity must be >= 1`);
   const length = t.length === undefined ? 1 : num(t.length, `trucks[${index}].length`);
-  if (length !== 1 && length !== 2) throw new Error(`trucks[${index}].length must be 1 or 2`);
+  if (length < 1 || length > 3) throw new Error(`trucks[${index}].length must be 1 to 3`);
+  const frozen = t.frozen === undefined ? 0 : num(t.frozen, `trucks[${index}].frozen`);
+  if (frozen < 0) throw new Error(`trucks[${index}].frozen must be >= 0`);
   return {
     x,
     y,
@@ -80,6 +108,8 @@ function parseTruck(raw: unknown, index: number, gw: number, gh: number): TruckD
     color: color as IngredientColor,
     capacity,
     length,
+    ...(frozen > 0 ? { frozen } : {}),
+    ...(t.hidden === true ? { hidden: true } : {}),
   };
 }
 
