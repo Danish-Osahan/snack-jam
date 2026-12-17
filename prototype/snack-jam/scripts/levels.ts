@@ -63,7 +63,7 @@ const HAND: Record<number, RawLevel> = {
     trucks: [{ x: 1, y: 1, facing: "N", color: "red", capacity: 2, length: 2 }],
     blockers: [],
     sand: { width: 1, columns: [["red", "red"]] },
-    tutorial: "Tap the truck. It parks in a bay and fills up with its color.",
+    tutorial: "Tap the truck. It parks on a tray and fills up with its color.",
   },
   2: {
     band: "tutorial",
@@ -118,7 +118,7 @@ const SPECS: Record<number, Spec> = {
     colors: 3,
     bays: 3,
     piles: 3,
-    tutorial: "Only the 3 customers at the counter can be served. A full truck waits in its bay until its customer is there.",
+    tutorial: "Only the 3 customers at the counter can be served. A full truck waits on its tray until its customer is there.",
   },
   6: {
     band: "easy",
@@ -127,7 +127,7 @@ const SPECS: Record<number, Spec> = {
     colors: 3,
     bays: 2,
     piles: 3,
-    tutorial: "Stuck with full bays? + Bay opens one more, once per level.",
+    tutorial: "Stuck with full trays? +Tray opens one more, once per level.",
   },
   7: { band: "medium", grid: [4, 6], trucks: 8, colors: 3, bays: 3, piles: 3 },
   9: { band: "easy", grid: [5, 7], trucks: 10, colors: 3, bays: 3, piles: 3, facings: ALL },

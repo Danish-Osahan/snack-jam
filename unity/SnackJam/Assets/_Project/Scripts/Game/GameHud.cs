@@ -24,6 +24,7 @@ namespace SnackJam.Game
         float overAt = -1;
         int bestRush;
         Label ghost, sign;
+        VisualElement hand, ripple;
         readonly List<Label> trayNums = new();
         readonly VisualElement fill;
         readonly VisualElement[] pips = new VisualElement[Rules.Crowd.MaxMood];
@@ -297,6 +298,38 @@ namespace SnackJam.Game
                 sign.style.top = at.y;
             }
 
+            // Tutorial hand (first levels): taps at the truck the hint would play next, with a ripple under the finger.
+            if (hand == null)
+            {
+                ripple = Add(root, "ripple");
+                hand = Add(root, "hand");
+                hand.style.backgroundImage = Resources.Load<Texture2D>("UI/icon_hand");
+                ripple.pickingMode = hand.pickingMode = PickingMode.Ignore;
+                ripple.PlaceBehind(shade);
+                hand.PlaceBehind(shade);
+            }
+            var guide = g.Guide != null && board.Trucks.TryGetValue(g.Guide, out var gt) ? gt : null;
+            hand.style.display = ripple.style.display = guide != null ? DisplayStyle.Flex : DisplayStyle.None;
+            if (guide != null)
+            {
+                var at = ToPanel(cam, guide.position + Vector3.up * board.S * 0.4f);
+                // One cycle: reach in, tap the truck, then (if it will park) glide up to its tray and fade.
+                var to = g.GuideTray is Vector3 tw ? ToPanel(cam, tw) : at;
+                var beat = Time.time / (g.GuideTray != null ? 2.4f : 0.85f) % 1;
+                var reach = Mathf.Clamp01(1 - beat / 0.12f); // 1 = hovering off the truck
+                var glide = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.25f, 0.65f, beat));
+                var pos = Vector2.Lerp(at, to, glide);
+                hand.style.left = pos.x + reach * 18;
+                hand.style.top = pos.y + reach * 24;
+                hand.style.scale = new Scale(Vector3.one * (beat is >= 0.12f and < 0.22f || g.GuideTray != null && beat is >= 0.65f and < 0.75f ? 0.9f : 1));
+                hand.style.opacity = g.GuideTray != null ? Mathf.Clamp01((1 - beat) / 0.15f) : 1;
+                var r = Mathf.InverseLerp(0.12f, g.GuideTray != null ? 0.5f : 1, beat);
+                ripple.style.left = at.x;
+                ripple.style.top = at.y;
+                ripple.style.scale = new Scale(Vector3.one * (0.4f + r * 1.2f));
+                ripple.style.opacity = beat < 0.12f ? 0 : 1 - r;
+            }
+
             foreach (var gate in c.Level.Gates) // barrier: trucks still to leave before it lifts
             {
                 if (gate.Opens <= c.Exits) continue;
@@ -426,7 +459,7 @@ namespace SnackJam.Game
                 }
                 if (won)
                 {
-                    sub.text = $"All {c.Trucks.Count} trucks served. The crowd loved it.";
+                    sub.text = c.Trucks.Count == 1 ? "Truck served. The crowd loved it." : $"All {c.Trucks.Count} trucks served. The crowd loved it.";
                     statTips.text = $"+{g.Crowd.Tips}";
                     statServed.text = $"{c.Trucks.Count}";
                     statRush.text = bestRush >= 2 ? $"x{bestRush}" : "-";

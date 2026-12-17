@@ -99,6 +99,28 @@ namespace SnackJam.Tests
             Assert.Inconclusive("bad play never lost a level");
         }
 
+        /// <summary>The tutorial hand shows on the first levels after a wait, points at a truck, and never shows later.</summary>
+        [UnityTest]
+        public IEnumerator TutorialHand()
+        {
+            AudioListener.volume = 0;
+            SceneManager.LoadScene("Main");
+            yield return null;
+            var game = Object.FindFirstObjectByType<SnackJamGame>();
+            yield return null;
+            foreach (var (id, wait) in new[] { (1, 1f), (3, 4.5f) })
+            {
+                game.Load(id);
+                yield return new WaitForSeconds(wait);
+                Assert.IsTrue(System.Linq.Enumerable.Any(game.Controller.Trucks, t => t.Id == game.Guide), $"level {id} hand on {game.Guide}");
+                Assert.IsNotNull(game.GuideTray, $"level {id} hand has no tray to glide to");
+                yield return Capture(game, $"guide_{id:00}");
+            }
+            game.Load(4);
+            yield return new WaitForSeconds(5f);
+            Assert.IsNull(game.Guide);
+        }
+
         /// <summary>Camera candidates for the look review: level 21 mid-game at each (pitch, yaw, fov; fov 0 = orthographic).</summary>
         [UnityTest]
         public IEnumerator CameraLooks([Values("56_0_0", "42_0_20")] string look)

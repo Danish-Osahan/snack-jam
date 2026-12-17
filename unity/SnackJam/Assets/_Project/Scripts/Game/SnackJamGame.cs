@@ -144,6 +144,8 @@ namespace SnackJam.Game
         {
             StopAllCoroutines();
             running = 0;
+            Guide = null; // board changed (load, undo, extra tray): look again
+            idleAt = Time.time;
             if (board != null) Destroy(board.Root.gameObject);
             road.Clear(); // the road dots lived under the old board
             pressed = null;
@@ -862,7 +864,23 @@ namespace SnackJam.Game
                 Feel.Play("happy", 1.3f, 0.5f);
                 if (board.Trucks.TryGetValue(id, out var shown)) StartCoroutine(Wiggle(shown));
             }
+            // Tutorial hand on the first levels: after a short wait with no tap, point at the truck the hint would play.
+            if (LevelId > GuideLevels || Busy || pressed != null || Controller.Phase != Phase.Playing) { Guide = null; idleAt = Time.time; }
+            else if (Guide == null && Time.time - idleAt > (LevelId == 1 ? 0.6f : 4f))
+            {
+                Guide = Solver.HintLine(Controller, Crowd)?.FirstOrDefault() ?? "";
+                // Where that truck will park: tap it on a copy of the game (it may fill and leave in the same step, so read the Park event).
+                var park = Guide != "" ? Controller.Clone().TapTruck(Guide).Events.FirstOrDefault(e => e.Type == GameEventType.Park) : default;
+                GuideTray = park.TruckId != null ? board.Root.TransformPoint(board.TrayPos(park.Bay, board.TraySlots)) : null;
+            }
             hud.Refresh(this, cam, board, crowd, hintsLeft);
         }
+
+        const int GuideLevels = 3;
+        float idleAt;
+        /// <summary>Truck the tutorial hand points at; null while waiting, "" when there is nothing to show.</summary>
+        public string Guide { get; private set; }
+        /// <summary>World position of the tray the guided truck will park on, if it parks.</summary>
+        public Vector3? GuideTray { get; private set; }
     }
 }

@@ -141,3 +141,7 @@
 .undotext { font-size: 22px; color: #FFFFFF; }
 .losecard .endbtn { height: 58px; margin-top: 12px; font-size: 22px; -unity-font: resource("Fonts/Fredoka-Bold"); }
 .losefoot { margin-top: 12px; font-size: 13px; color: #5B5070; -unity-text-align: middle-center; }
+
+/* Tutorial hand: fingertip (52%, 4% of the image) sits on the point; the ripple is centred on it. */
+.hand { position: absolute; width: 56px; height: 84px; translate: -52% -4%; -unity-background-scale-mode: scale-to-fit; transform-origin: 52% 4%; }
+.ripple { position: absolute; width: 56px; height: 56px; translate: -50% -50%; border-radius: 28px; border-width: 4px; border-color: #FFFFFF; background-color: rgba(255, 255, 255, 0.25); }
