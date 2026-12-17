@@ -121,6 +121,35 @@ namespace SnackJam.Tests
             Assert.IsNull(game.Guide);
         }
 
+        /// <summary>The app opens on Home; Journey lists the chapters; picking a level closes the menus and plays it.</summary>
+        [UnityTest]
+        public IEnumerator HomeAndMap()
+        {
+            AudioListener.volume = 0;
+            PlayerPrefs.SetInt("snackjam.best", 2); // a new player skips Home and lands in their level
+            SceneManager.LoadScene("Main");
+            yield return null;
+            yield return null;
+            var game = Object.FindFirstObjectByType<SnackJamGame>();
+            Assert.IsFalse(game.Hud.Menus.Open);
+            Assert.AreEqual(2, game.LevelId);
+            PlayerPrefs.SetInt("snackjam.best", 14); // mid Beach Boardwalk: one chapter done, one open, two locked
+            SceneManager.LoadScene("Main");
+            yield return null;
+            game = Object.FindFirstObjectByType<SnackJamGame>();
+            yield return new WaitForSeconds(1f);
+            Assert.IsTrue(game.Hud.Menus.Open);
+            Assert.AreEqual(14, game.LevelId);
+            yield return Capture(game, "home");
+            game.Hud.Menus.ShowMap();
+            yield return new WaitForSeconds(0.3f);
+            yield return Capture(game, "map");
+            game.Load(3);
+            yield return null;
+            Assert.IsFalse(game.Hud.Menus.Open);
+            PlayerPrefs.DeleteKey("snackjam.best");
+        }
+
         /// <summary>Camera candidates for the look review: level 21 mid-game at each (pitch, yaw, fov; fov 0 = orthographic).</summary>
         [UnityTest]
         public IEnumerator CameraLooks([Values("56_0_0", "42_0_20")] string look)

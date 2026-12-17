@@ -142,7 +142,7 @@ namespace SnackJam.Game
             Text(loseCard, "No ads here. No lives lost.", "losefoot bold");
             shade.style.display = DisplayStyle.None;
 
-            // Pause sheet: the game stops underneath (timeScale 0); Home joins it once there is a home screen.
+            // Pause sheet: the game stops underneath (timeScale 0).
             paused = Add(root, "shade");
             var pc = Add(paused, "chunk card");
             Text(pc, "Paused", "title bold");
@@ -150,13 +150,19 @@ namespace SnackJam.Game
             resume.RegisterCallback<ClickEvent>(_ => Pause(false));
             var restart = Text(pc, "Restart level", "chunk cta alt bold");
             restart.RegisterCallback<ClickEvent>(_ => { Pause(false); OnRetry?.Invoke(); });
+            var homeBtn = Text(pc, "Home", "chunk cta alt bold");
+            homeBtn.RegisterCallback<ClickEvent>(_ => { Pause(false); Menus.ShowHome(); });
             var toggles = Add(pc, "row toggles");
             soundBtn = Text(toggles, "", "chunk toggle bold");
             soundBtn.RegisterCallback<ClickEvent>(_ => { Feel.SoundOn = !Feel.SoundOn; Toggles(); });
             musicBtn = Text(toggles, "", "chunk toggle bold");
             musicBtn.RegisterCallback<ClickEvent>(_ => { Feel.MusicOn = !Feel.MusicOn; Toggles(); });
             paused.style.display = DisplayStyle.None;
+
+            Menus = new Menus(root, host.GetComponent<SnackJamGame>());
         }
+
+        public readonly Menus Menus;
 
         readonly VisualElement paused;
         readonly Label soundBtn, musicBtn;
@@ -187,6 +193,9 @@ namespace SnackJam.Game
         public void Refresh(SnackJamGame g, Camera cam, BoardView board, CrowdQueue crowd, int hintsLeft)
         {
             SafeArea();
+            var menu = Menus.Open; // the game HUD hides behind Home and Journey
+            foreach (var e in root.Children())
+                if (!Menus.Owns(e)) e.style.visibility = menu ? Visibility.Hidden : StyleKeyword.Null;
             var mt = Time.time - moodAt;
             mb.style.translate = new Translate(moodLost && mt < 0.4f ? Mathf.Sin(mt * 60) * 6 * (1 - mt / 0.4f) : 0, 0);
             mb.style.scale = new Scale(Vector3.one * (!moodLost && mt < 0.3f ? 1 + Mathf.Sin(mt / 0.3f * Mathf.PI) * 0.12f : 1));
@@ -509,6 +518,7 @@ namespace SnackJam.Game
             tip.style.top = 10 + topInset + 50; // under the top bar: over the kitchen for a few seconds, never over the queue's orders
             tip.style.bottom = StyleKeyword.Auto;
             tools.style.bottom = Mathf.Max(28, bottomInset + 16); // room for the labels under the buttons
+            Menus.Inset(topInset, bottomInset);
         }
 
         /// <summary>A label pinned to a world point, centred on it, under the win / lose card.</summary>
@@ -649,7 +659,7 @@ namespace SnackJam.Game
             return t;
         }
 
-        static VisualElement Add(VisualElement parent, string classes)
+        internal static VisualElement Add(VisualElement parent, string classes)
         {
             var e = new VisualElement();
             foreach (var c in classes.Split(' ')) e.AddToClassList(c);
@@ -657,7 +667,7 @@ namespace SnackJam.Game
             return e;
         }
 
-        static Label Text(VisualElement parent, string text, string classes)
+        internal static Label Text(VisualElement parent, string text, string classes)
         {
             var l = new Label(text);
             foreach (var c in classes.Split(' ')) l.AddToClassList(c);
@@ -665,7 +675,7 @@ namespace SnackJam.Game
             return l;
         }
 
-        static VisualElement Icon(VisualElement parent, string name, string extra = null)
+        internal static VisualElement Icon(VisualElement parent, string name, string extra = null)
         {
             var e = Add(parent, extra == null ? "icon" : $"icon {extra}");
             e.style.backgroundImage = Resources.Load<Texture2D>($"UI/icon_{name}");

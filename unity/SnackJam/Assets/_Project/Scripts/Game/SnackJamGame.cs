@@ -65,9 +65,23 @@ namespace SnackJam.Game
                     else Load(HasNextLevel ? LevelId + 1 : LevelId);
                 },
             };
-            var ids = Levels.All();
-            Load(Mathf.Clamp(PlayerPrefs.GetInt(LevelKey, ids[0]), ids[0], ids[^1]));
+            if (!PlayerPrefs.HasKey(BestKey)) PlayerPrefs.SetInt(BestKey, Best); // keep progress from saves made before Best existed
+            Load(Best);
+            // New players go straight into level 1; once the tutorial levels are beaten the app opens on Home.
+            if (Best > Menus.TutorialLevels) hud.Menus.ShowHome();
         }
+
+        /// <summary>Highest unlocked level: the one after the best win (older saves: the last level played).</summary>
+        public int Best
+        {
+            get
+            {
+                var ids = Levels.All();
+                return Mathf.Clamp(PlayerPrefs.GetInt(BestKey, PlayerPrefs.GetInt(LevelKey, ids[0])), ids[0], ids[^1]);
+            }
+        }
+
+        const string BestKey = "snackjam.best";
 
         /// <summary>
         /// Night market light, after the Blender night_stage(): the render is lit mostly by one big warm area light
@@ -129,6 +143,7 @@ namespace SnackJam.Game
             running = 0;
             LevelId = id;
             PlayerPrefs.SetInt(LevelKey, id);
+            hud.Menus.Hide();
             var level = Levels.Load(id);
             Controller = GameController.FromLevel(level);
             crowdStart = Rules.Crowd.Start(level.Trucks.Select(t => t.Color), level.Id);
@@ -516,6 +531,7 @@ namespace SnackJam.Game
                 tipsBanked = true;
                 PlayerPrefs.SetInt(TipsKey, PlayerPrefs.GetInt(TipsKey) + Crowd.Tips);
                 PlayerPrefs.SetInt(WinsKey, PlayerPrefs.GetInt(WinsKey) + 1);
+                if (HasNextLevel) PlayerPrefs.SetInt(BestKey, Mathf.Max(Best, LevelId + 1));
                 crowd.Cheer();
                 Feel.Play("win");
                 Feel.Haptic(Feel.Buzz.Success);
@@ -865,7 +881,7 @@ namespace SnackJam.Game
                 if (board.Trucks.TryGetValue(id, out var shown)) StartCoroutine(Wiggle(shown));
             }
             // Tutorial hand on the first levels: after a short wait with no tap, point at the truck the hint would play.
-            if (LevelId > GuideLevels || Busy || pressed != null || Controller.Phase != Phase.Playing) { Guide = null; idleAt = Time.time; }
+            if (LevelId > GuideLevels || Busy || pressed != null || Controller.Phase != Phase.Playing || hud.Menus.Open) { Guide = null; idleAt = Time.time; }
             else if (Guide == null && Time.time - idleAt > (LevelId == 1 ? 0.6f : 4f))
             {
                 Guide = Solver.HintLine(Controller, Crowd)?.FirstOrDefault() ?? "";
