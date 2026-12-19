@@ -4,7 +4,9 @@
   "references": [
     "SnackJam.Rules",
     "Unity.RenderPipelines.Universal.Runtime",
-    "Unity.RenderPipelines.Core.Runtime"
+    "Unity.RenderPipelines.Core.Runtime",
+    "Unity.Purchasing",
+    "GameAnalyticsSDK"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

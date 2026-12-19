@@ -7,7 +7,7 @@ using UnityEngine;
 /// Headless builds. Output goes to unity/Builds/ (git-ignored).
 ///   Unity -batchmode -quit -projectPath unity/SnackJam -executeMethod BuildScript.IOSSimulator
 ///   Unity -batchmode -quit -projectPath unity/SnackJam -executeMethod BuildScript.IOSDevice
-/// Each writes an Xcode project; build and run it with Xcode (device) or xcodebuild + simctl (simulator).
+/// Each writes an Xcode project with CocoaPods (Google ads): open or build Unity-iPhone.xcworkspace, not the .xcodeproj.
 /// </summary>
 public static class BuildScript
 {
@@ -19,6 +19,7 @@ public static class BuildScript
 
     static void IOS(bool simulator)
     {
+        AdsSetup.Ensure();
         PlayerSettings.iOS.sdkVersion = simulator ? iOSSdkVersion.SimulatorSDK : iOSSdkVersion.DeviceSDK;
         PlayerSettings.iOS.targetOSVersionString = "15.0";
         PlayerSettings.iOS.appleEnableAutomaticSigning = true;

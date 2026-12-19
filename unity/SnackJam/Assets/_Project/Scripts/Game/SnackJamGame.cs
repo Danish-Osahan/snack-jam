@@ -15,18 +15,16 @@ namespace SnackJam.Game
     public sealed class SnackJamGame : MonoBehaviour
     {
         const string LevelKey = "snackjam.level";
-        const string TipsKey = "snackjam.tips";
 
         public int LevelId { get; private set; }
         public GameController Controller { get; private set; }
         public CrowdState Crowd { get; private set; }
         public bool Busy => running > 0;
-        public int TotalTips => PlayerPrefs.GetInt(TipsKey);
+        public int TotalTips => Wallet.Coins;
         public int CrateProgress => PlayerPrefs.GetInt(WinsKey) % 3;
         public bool HasNextLevel => LevelId < Levels.All()[^1];
         public GameHud Hud => hud;
         const string WinsKey = "snackjam.wins";
-        const int HintsPerLevel = 3;
         GameHud hud;
         Light pool, queueLight, moon;
         ColorAdjustments grade;
@@ -34,7 +32,6 @@ namespace SnackJam.Game
         readonly HashSet<Transform> bumping = new(); // trucks mid-bump ignore more blocked taps
         Bloom bloomFx;
         Vignette vignette;
-        int hintsLeft;
 
         Camera cam;
         BoardView board;
@@ -46,8 +43,13 @@ namespace SnackJam.Game
         int running;
         bool tipsBanked;
 
+        /// <summary>This win's coins were doubled by an ad.</summary>
+        public bool Doubled { get; private set; }
+
         void Start()
         {
+            Store.Connect();
+            Analytics.Start();
             cam = Camera.main;
             cam.transform.rotation = Quaternion.Euler(Pitch, Yaw, 0);
             cam.backgroundColor = new Color32(0x3B, 0x35, 0x50, 255);
@@ -62,14 +64,38 @@ namespace SnackJam.Game
                 OnCta = () =>
                 {
                     if (Controller.Phase == Phase.Lost) Undo();
-                    else Load(HasNextLevel ? LevelId + 1 : LevelId);
+                    else if (hud.Menus.EndsChapter(LevelId)) hud.Menus.ShowChapter(LevelId); // a new world: celebrate before moving on
+                    else Ads.AfterWin(LevelId, () => Load(HasNextLevel ? LevelId + 1 : LevelId));
                 },
+                OnDouble = () => Ads.ShowRewarded("double_coins", ok =>
+                {
+                    if (!ok || Doubled) return;
+                    Doubled = true;
+                    Wallet.Earn(Crowd.Tips);
+                    Analytics.Coins(true, Crowd.Tips, "ad", $"level_{LevelId:000}");
+                    Feel.Play("coin");
+                }),
             };
+            if (Best > Menus.TutorialLevels) Ads.Start(); // consent and Apple's prompt wait until the tutorial is done
             if (!PlayerPrefs.HasKey(BestKey)) PlayerPrefs.SetInt(BestKey, Best); // keep progress from saves made before Best existed
             Load(Best);
-            // New players go straight into level 1; once the tutorial levels are beaten the app opens on Home.
-            if (Best > Menus.TutorialLevels) hud.Menus.ShowHome();
+            // Splash first; then new players go straight into level 1, and once the tutorial levels are beaten the app opens on Home.
+            hud.Menus.ShowSplash(() => { if (Best > Menus.TutorialLevels) hud.Menus.ShowHome(); else hud.Menus.Hide(); });
         }
+
+        /// <summary>
+        /// Back from the background after a while: open on Home, like a fresh launch. The level stays as it was, so Play
+        /// carries on. A quick app switch (reading a message) drops straight back into the level.
+        /// </summary>
+        void OnApplicationPause(bool paused)
+        {
+            if (paused) { leftAt = Time.realtimeSinceStartup; return; }
+            if (hud != null && Best > Menus.TutorialLevels && Time.realtimeSinceStartup - leftAt > AwayForHome) hud.Menus.ShowHome();
+        }
+
+        int rush; // matched serves in a row this level, for the best-rush stat
+        float leftAt = float.MaxValue;
+        const float AwayForHome = 60; // seconds
 
         /// <summary>Highest unlocked level: the one after the best win (older saves: the last level played).</summary>
         public int Best
@@ -143,6 +169,7 @@ namespace SnackJam.Game
             running = 0;
             LevelId = id;
             PlayerPrefs.SetInt(LevelKey, id);
+            rush = 0;
             hud.Menus.Hide();
             var level = Levels.Load(id);
             Controller = GameController.FromLevel(level);
@@ -150,8 +177,10 @@ namespace SnackJam.Game
             Crowd = crowdStart;
             departures.Clear();
             tipsBanked = false;
-            hintsLeft = HintsPerLevel;
+            Doubled = false;
+            hud.AdBoosterUsed = false;
             Rebuild();
+            Analytics.LevelStart(id, board.W.World.ToString().ToLowerInvariant());
         }
 
         /// <summary>Throw the board away and lay it out again from the rules' current state (start, undo, extra bay).</summary>
@@ -188,55 +217,40 @@ namespace SnackJam.Game
             var reach = Mathf.Max(7f, board.ViewWidth * 1.15f);
             pool.transform.position = new Vector3(0, reach, board.TrayZ - 1.2f);
             var day = board.W.Day;
-            pool.intensity = (day ? 0.3f : 1.05f) * reach * reach; // URP lights fall off with distance squared
+            pool.intensity = day ? 0 : 1.05f * reach * reach; // URP lights fall off with distance squared
             // Day worlds: a real sun with shadows and a bright sky instead of the night's moon and lamp pool.
             cam.backgroundColor = board.W.Sky;
             // Day: a warm low sun from the upper left with firm soft shadows, cool sky light filling the shadows, so
             // things separate from the ground and read as a lit toy diorama rather than a flat white plane.
-            moon.color = day ? new Color(1f, 0.88f, 0.72f) : new Color(0.78f, 0.84f, 1f);
-            moon.intensity = day ? 1.2f : 0.35f;
+            // Day = the design render's light (snackjam_assets.py stage + world2.py): one white sun, strength 3.2
+            // (/pi for Unity's unnormalised Lambert) from the front left, Blender euler (40, -20, -30) -> Unity (46, 52);
+            // the sky colour at 0.9 fills every shadow; exposure -0.5; no grading on top.
+            moon.color = day ? Color.white : new Color(0.78f, 0.84f, 1f);
+            const float exposure = 0.707f; // the render's -0.5 stop, baked into the light: the camera buffer is LDR and would clip first
+            moon.intensity = day ? 3.2f / Mathf.PI * exposure * 0.8f : 0.35f; // 0.8, 0.7: fitted to the render (PlayLevelTests.DesignMatch)
             moon.shadows = day ? LightShadows.Soft : LightShadows.None;
-            moon.shadowStrength = 0.8f;
-            moon.transform.rotation = day ? Quaternion.Euler(48, 145, 0) : Quaternion.Euler(52, 150, 0);
+            moon.shadowStrength = 1f;
+            moon.transform.rotation = day ? Quaternion.Euler(46, 52, 0) : Quaternion.Euler(52, 150, 0);
             if (day)
             {
-                RenderSettings.ambientMode = AmbientMode.Trilight;
-                RenderSettings.ambientSkyColor = board.W.World == World.Snow ? new Color(0.5f, 0.6f, 0.82f) : new Color(0.62f, 0.66f, 0.8f);
-                RenderSettings.ambientEquatorColor = new Color(0.52f, 0.5f, 0.55f);
-                RenderSettings.ambientGroundColor = new Color(0.32f, 0.3f, 0.36f);
+                RenderSettings.ambientMode = AmbientMode.Flat;
+                RenderSettings.ambientLight = (((Color)board.W.Sky).linear * (0.9f * exposure * 0.7f)).gamma; // scaled in linear, handed over as gamma
             }
             else
             {
                 RenderSettings.ambientMode = AmbientMode.Flat;
                 RenderSettings.ambientLight = new Color(0.36f, 0.33f, 0.44f); // night: lifted a little so the lot and queue read
             }
-            grade.postExposure.Override(board.W.World switch { World.Snow => -0.55f, World.Beach => -0.4f, World.Park => -0.3f, _ => 0.55f });
+            grade.postExposure.Override(day ? 0f : 0.55f);
             bloomFx.threshold.Override(day ? 1.4f : 1.0f);
-            grade.saturation.Override(day ? 14f : 4f);
-            grade.contrast.Override(day ? 14f : 4f);
-            balance.temperature.Override(board.W.World switch { World.Beach => 2f, World.Snow => 4f, _ => 0f });
-            if (board.W.World == World.Beach) grade.saturation.Override(4f); // sand and sun are warm already
-            vignette.intensity.Override(day ? 0.3f : 0.32f);
+            grade.saturation.Override(day ? 0f : 4f);
+            grade.contrast.Override(day ? 0f : 4f);
+            balance.temperature.Override(0f);
+            vignette.intensity.Override(day ? 0f : 0.32f);
             queueLight.transform.position = new Vector3(0, 5, board.CrowdZ - 1.8f);
-            queueLight.intensity = (day ? 0.45f : 0.8f) * 30f;
+            queueLight.intensity = day ? 0 : 0.8f * 30f;
             crowd.Reset(Crowd);
             Feel.Music(board.W.World switch { World.Snow => 1, World.Beach => 2, _ => board.W.Day ? 3 : 0 });
-            // Customers keep one on-screen size: frame, measure how tall a metre at the queue is on screen, grow the
-            // queue to the target (capped so the line still fits the width), then frame again around it.
-            crowdScale = 1;
-            crowd.SetScale(1);
-            Frame();
-            var q = board.Root.TransformPoint(new Vector3(0, 0, board.CrowdZ));
-            var metre = (cam.WorldToScreenPoint(q + Vector3.up).y - cam.WorldToScreenPoint(q).y) / cam.pixelHeight;
-            // The queue is nearer the camera than the lot, so less ground is visible across there: measure it, and keep
-            // the line plus the NEXT bubble on the left and the last order bubble on the right inside the screen.
-            var ground = new Plane(Vector3.up, board.Root.position);
-            var sy = cam.WorldToViewportPoint(q).y;
-            var l = cam.ViewportPointToRay(new Vector3(0, sy, 0));
-            var rr = cam.ViewportPointToRay(new Vector3(1, sy, 0));
-            var across = ground.Raycast(l, out var dl) && ground.Raycast(rr, out var dr) ? Vector3.Distance(l.GetPoint(dl), rr.GetPoint(dr)) : board.ViewWidth;
-            crowdScale = Mathf.Clamp(QueueMetre / Mathf.Max(metre, 0.01f), 1, Mathf.Min(1.6f, (across - 2.6f) / CrowdQueue.Span));
-            crowd.SetScale(crowdScale);
             Frame();
         }
 
@@ -271,88 +285,16 @@ namespace SnackJam.Game
         }
 
         /// <summary>
-        /// Perspective framing: back the camera off until the lot, kitchen and queue fit the band between the HUD bars,
-        /// then slide it so that content is centred in the band.
+        /// Perspective framing is the design render's camera (art/blender world2.py, canvas WorldNew2): pitch 42, vertical
+        /// fov 20, 41 back from a point 0.4 up and 1.0 nearer than the board's Focus. The HUD floats over the sky above the
+        /// kitchen and the snow under the queue, as in the design. Wider or taller boards and wider screens back off to fit.
         /// </summary>
         void FramePerspective()
         {
-            // The band between the HUD bars, in viewport units, from the real safe area (notch, home bar).
-            // Camera pixels, not Screen: captures render into a texture of their own size.
-            float pw = cam.pixelWidth, ph = cam.pixelHeight;
-            var u = pw / 390f; // HUD reference units to pixels
-            var sa = cam.targetTexture == null ? Screen.safeArea : new Rect(0, 0, pw, ph);
-            var bandTop = 1 - ((ph - sa.yMax) + 10 * u + 40 * u) / ph;
-            var bandBottom = (Mathf.Max(18 * u, sa.y + 4 * u) + 58 * u) / ph;
+            var k = Mathf.Max(1, board.ViewWidth / 7.2f, (board.StandZ - board.CrowdZ + 3.2f) / 17.2f) * Mathf.Max(1, 900f / 1950f / cam.aspect);
+            var rot = Quaternion.Euler(Pitch, Yaw, 0);
             cam.fieldOfView = Fov;
-            // The lot and its road fill the width; the conveyors' far ends and the queue's feet bound the height.
-            var pts = new[]
-            {
-                new Vector3(0, 0.5f, board.StandZ + 1.45f), new Vector3(0, 1.3f, board.StandZ + 1.8f), // conveyor ends, stall roofs
-                new Vector3(-2.2f * crowdScale, 0, board.CrowdZ - 0.75f * crowdScale), new Vector3(2.2f * crowdScale, 0, board.CrowdZ - 0.75f * crowdScale),
-                new Vector3(0, 1.35f * crowdScale, board.CrowdZ), // queue rope and feet, heads
-                // the whole ring road, and the row of conveyors
-                new Vector3(-board.RingX - 0.4f, 0, board.LotBottom - BoardView.Ring), new Vector3(board.RingX + 0.4f, 0, board.LotBottom - BoardView.Ring),
-                new Vector3(-board.RingX - 0.4f, 0, board.RingZ), new Vector3(board.RingX + 0.4f, 0, board.RingZ),
-                board.Stands[0].position + new Vector3(-0.45f, 0, 0), board.Stands[^1].position + new Vector3(0.45f, 0, 0),
-            };
-            // Tilt: start at Pitch (truck sides show) and steepen a degree at a time until the scene fills the band's
-            // height. The lot is bound by the screen width, so at a low tilt the spare height would be empty bands;
-            // steeper, the lot and kitchen stand taller on screen and use it.
-            var band = bandTop - bandBottom;
-            for (var pitch = Pitch; pitch <= 64; pitch += 1)
-            {
-                cam.transform.rotation = Quaternion.Euler(pitch, Yaw, 0);
-                if (Fit(pts, bandTop, bandBottom) >= band * 0.97f) break;
-            }
-        }
-
-        /// <summary>Backs the camera off until <paramref name="pts"/> fit the band, centred; returns their height (viewport).</summary>
-        float Fit(Vector3[] pts, float bandTop, float bandBottom)
-        {
-            var centre = Vector3.zero;
-            foreach (var p in pts) centre += p / pts.Length;
-            var f = cam.transform.forward;
-            float lo = 2, hi = 200;
-            for (var it = 0; it < 30; it++)
-            {
-                var d = (lo + hi) / 2;
-                cam.transform.position = centre - f * d;
-                // re-centre within the band at this distance
-                for (var k = 0; k < 3; k++)
-                {
-                    float x0 = 1, x1 = 0, y0 = 1, y1 = 0;
-                    foreach (var p in pts)
-                    {
-                        var v = cam.WorldToViewportPoint(p);
-                        x0 = Mathf.Min(x0, v.x); x1 = Mathf.Max(x1, v.x); y0 = Mathf.Min(y0, v.y); y1 = Mathf.Max(y1, v.y);
-                    }
-                    var dx = (0.5f - (x0 + x1) / 2) * 2 * d * Mathf.Tan(Fov * Mathf.Deg2Rad / 2) * cam.aspect;
-                    var dy = ((bandTop + bandBottom) / 2 - (y0 + y1) / 2) * 2 * d * Mathf.Tan(Fov * Mathf.Deg2Rad / 2);
-                    cam.transform.position -= cam.transform.right * dx + cam.transform.up * dy;
-                }
-                var fits = true;
-                foreach (var p in pts)
-                {
-                    var v = cam.WorldToViewportPoint(p);
-                    fits &= v.x >= 0.01f && v.x <= 0.99f && v.y >= bandBottom && v.y <= bandTop;
-                }
-                if (fits) hi = d; else lo = d;
-            }
-            cam.transform.position = centre - f * hi;
-            float lo0 = 1, hi0 = 0;
-            for (var k = 0; k < 3; k++)
-            {
-                float x0 = 1, x1 = 0, y0 = 1, y1 = 0;
-                foreach (var p in pts)
-                {
-                    var v = cam.WorldToViewportPoint(p);
-                    x0 = Mathf.Min(x0, v.x); x1 = Mathf.Max(x1, v.x); y0 = Mathf.Min(y0, v.y); y1 = Mathf.Max(y1, v.y);
-                }
-                var t = 2 * hi * Mathf.Tan(Fov * Mathf.Deg2Rad / 2);
-                cam.transform.position -= cam.transform.right * ((0.5f - (x0 + x1) / 2) * t * cam.aspect) + cam.transform.up * (((bandTop + bandBottom) / 2 - (y0 + y1) / 2) * t);
-                lo0 = y0; hi0 = y1;
-            }
-            return hi0 - lo0;
+            cam.transform.SetPositionAndRotation(board.Root.TransformPoint(board.Focus + new Vector3(0, 0.4f, -1.0f)) - rot * Vector3.forward * (41 * k), rot);
         }
 
         void Update()
@@ -431,10 +373,8 @@ namespace SnackJam.Game
             foreach (var d in road) if (d != null) d.gameObject.SetActive(false);
         }
 
-        float lastAspect, crowdScale = 1;
+        float lastAspect;
         int lastFree = 99;
-        /// <summary>On-screen height of one metre at the queue, as a fraction of the screen, on the roomiest levels.</summary>
-        const float QueueMetre = 0.052f;
 
         /// <summary>Tap a truck by id, exactly as a finger would.</summary>
         public TapResult Tap(string id)
@@ -500,6 +440,10 @@ namespace SnackJam.Game
                         // Tips fly as coins from the served customer (or the truck) up to the coin counter.
                         hud.Coins(cam, served[s].Index < crowd.People.Count ? crowd.People[served[s].Index].Root.position + Vector3.up * 0.9f : t.position, served[s].Tip);
                         crowd.Serve(served[s]);
+                        Stats.Add(Stats.Served);
+                        Stats.Add(Stats.Dishes, Controller.Truck(e.TruckId).Capacity);
+                        rush = served[s].Match ? rush + 1 : 0;
+                        Stats.Max(Stats.Rush, rush);
                         Feel.Play("depart");
                         Feel.Play(served[s].Match ? "happy" : "sad", 1, 0.8f);
                         Feel.Haptic(served[s].Match ? Feel.Buzz.Light : Feel.Buzz.Medium);
@@ -529,14 +473,18 @@ namespace SnackJam.Game
             if (Controller.Phase == Phase.Won && !tipsBanked)
             {
                 tipsBanked = true;
-                PlayerPrefs.SetInt(TipsKey, PlayerPrefs.GetInt(TipsKey) + Crowd.Tips);
+                Wallet.Earn(Crowd.Tips);
+                Analytics.Coins(true, Crowd.Tips, "win", $"level_{LevelId:000}");
+                Analytics.LevelWin(LevelId, Crowd.Tips);
                 PlayerPrefs.SetInt(WinsKey, PlayerPrefs.GetInt(WinsKey) + 1);
+                if (CrateProgress == 0) Rewards.AddCrate();
                 if (HasNextLevel) PlayerPrefs.SetInt(BestKey, Mathf.Max(Best, LevelId + 1));
+                if (Best > Menus.TutorialLevels) Ads.Start();
                 crowd.Cheer();
                 Feel.Play("win");
                 Feel.Haptic(Feel.Buzz.Success);
             }
-            if (Controller.Phase == Phase.Lost) { Feel.Play("lose"); Feel.Haptic(Feel.Buzz.Error); }
+            if (Controller.Phase == Phase.Lost) { Feel.Play("lose"); Feel.Haptic(Feel.Buzz.Error); Analytics.LevelFail(LevelId, Controller.Trucks.Count(t => !t.Departed)); }
         }
 
         /// <summary>The stands as the player sees them: the rules scoop at once, this only when the truck reaches the stand.</summary>
@@ -669,12 +617,13 @@ namespace SnackJam.Game
             }
             for (var i = 0; i < dishes.Count; i++)
             {
+                if (i < BoardView.OnBelt && !dishes[i].gameObject.activeSelf)
+                    dishes[i].position = board.HatchPos(pile); // a new serving slides out of the kitchen
                 dishes[i].gameObject.SetActive(i < BoardView.OnBelt);
                 StartCoroutine(Tween.Move(dishes[i], dishes[i].parent.InverseTransformPoint(board.StepPos(pile, i)), 0.35f));
             }
             yield return new WaitForSeconds(0.3f + take.Count * 0.06f);
             if (truck != null) hud.Float(truck.position + Vector3.up * 0.8f, $"+{take.Count}");
-            foreach (var c in board.Chefs) { c.Hop(); c.Present(); }
             StartCoroutine(Tween.Hop(truck, 0.15f, 0.15f));
         }
 
@@ -812,7 +761,11 @@ namespace SnackJam.Game
 
         public void Undo()
         {
+            var trayOut = !Controller.ExtraBayAvailable;
             if (Busy || !Controller.Undo()) return;
+            if (trayOut && Controller.ExtraBayAvailable) Wallet.Give(Wallet.Item.Tray); // undoing the extra tray gives it back
+            Stats.Add(Stats.Undos);
+            Analytics.Booster("undo");
             departures.RemoveAt(departures.Count - 1);
             Crowd = Rules.Crowd.Replay(crowdStart, departures.SelectMany(d => d));
             Rebuild();
@@ -820,17 +773,23 @@ namespace SnackJam.Game
 
         public void ExtraTray()
         {
-            if (Busy || !Controller.UseExtraBay()) return;
+            if (Busy || !Controller.ExtraBayAvailable || Controller.Phase != Phase.Playing) return;
+            if (Wallet.Owned(Wallet.Item.Tray) == 0) { hud.OfferBuy(Wallet.Item.Tray, ExtraTray); return; }
+            if (!Controller.UseExtraBay()) return;
+            Wallet.Use(Wallet.Item.Tray);
+            Analytics.Booster("tray");
             departures.Add(new List<Dish>());
             Rebuild();
         }
 
         public void Hint()
         {
-            if (Busy || hintsLeft == 0) return;
+            if (Busy || Controller.Phase != Phase.Playing) return;
+            if (Wallet.Owned(Wallet.Item.Hint) == 0) { hud.OfferBuy(Wallet.Item.Hint, Hint); return; }
             var line = Solver.HintLine(Controller, Crowd);
             if (line == null || line.Count == 0) return;
-            hintsLeft--;
+            Wallet.Use(Wallet.Item.Hint);
+            Analytics.Booster("hint");
             if (board.Trucks.TryGetValue(line[0], out var t)) StartCoroutine(Tween.Hop(t, 0.35f, 0.25f, 3));
         }
 
@@ -861,7 +820,8 @@ namespace SnackJam.Game
             {
                 board.TrayAmber[i].SetActive(free == 1 && !used[i] && Controller.Phase == Phase.Playing);
                 board.TrayRed[i].SetActive(free == 0 && Controller.Phase == Phase.Playing);
-                board.TrayRed[i].transform.localScale = new Vector3(0.98f * pulse, 0.003f, 1.04f * pulse);
+                board.TrayRed[i].transform.localScale = new Vector3(0.8f * pulse, 0.004f, 1.26f * pulse);
+                board.BayLit[i].SetActive(used[i]); // a truck is filling here
             }
             if (free == 1 && lastFree > 1 && used.Length > 1 && board.Trays.Count > 0)
                 hud.Float(board.Root.TransformPoint(board.TrayPos(System.Array.IndexOf(used, false), board.TraySlots)) + Vector3.up, "Last tray!");
@@ -889,7 +849,7 @@ namespace SnackJam.Game
                 var park = Guide != "" ? Controller.Clone().TapTruck(Guide).Events.FirstOrDefault(e => e.Type == GameEventType.Park) : default;
                 GuideTray = park.TruckId != null ? board.Root.TransformPoint(board.TrayPos(park.Bay, board.TraySlots)) : null;
             }
-            hud.Refresh(this, cam, board, crowd, hintsLeft);
+            hud.Refresh(this, cam, board, crowd);
         }
 
         const int GuideLevels = 3;

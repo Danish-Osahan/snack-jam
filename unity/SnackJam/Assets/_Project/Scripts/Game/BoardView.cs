@@ -7,9 +7,9 @@ using UnityEngine;
 namespace SnackJam.Game
 {
     /// <summary>
-    /// Builds the 3D board for a level from the Blender models in Resources/Models, laid out like the Night Market
-    /// design render (art/blender/snackjam_v2.py market()): stalls and string lights at the back, the stands on a
-    /// wooden deck, the trays, the picnic-cloth lot, the customer queue in the plaza.
+    /// Builds the 3D board for a level from the Blender models in Resources/Models, laid out like the design render
+    /// (canvas WorldNew2, art/blender world2): kitchen with pass hatches at the back, loading bays, the lot in its ring
+    /// road, the pickup queue at the front.
     /// One lot cell is one world unit. Grid y grows toward the camera (-Z). Models face +Z.
     /// </summary>
     public sealed class BoardView
@@ -26,7 +26,6 @@ namespace SnackJam.Game
         public readonly List<List<Transform>> StandDishes = new();
         public readonly List<Transform> Stands = new();
         public readonly List<Transform> Trays = new();
-        public readonly List<Alive> Chefs = new();
         public readonly float LotTop, LotBottom, TrayZ, StandZ, CrowdZ, ViewWidth;
         /// <summary>World size of one lot cell. Small lots get big cells, big lots shrink to fit the screen.</summary>
         public readonly float S;
@@ -54,8 +53,8 @@ namespace SnackJam.Game
         {
             public World World;
             public Color32 Sky, Ground, Road, Pave, Paint, Kerb, Dash;
-            public bool Day, Lights, Planks;
-            public string Landmark, Second, Roof, Outfit = "";
+            public bool Day, Planks;
+            public string Landmark, Second, Roof, Outfit = "", Vehicle = "truck", Kitchen = "night";
             /// <summary>Decor for the top-left, top-right, bottom-left and bottom-right corners, outside the road.</summary>
             public string[] Props;
         }
@@ -68,17 +67,18 @@ namespace SnackJam.Game
                 Sky = new(0xFF, 0xD2, 0xB0, 255), Ground = new(0xE8, 0xD0, 0xA4, 255), Road = new(0xD2, 0xB4, 0x80, 255),
                 Pave = new(0xC7, 0x9A, 0x62, 255), Paint = new(0xFF, 0xFF, 0xFF, 255), Kerb = new(0x9F, 0xD6, 0xD2, 255),
                 Dash = new(0xFF, 0xFF, 0xFF, 255),
-                Landmark = "sandcastle", Second = "umbrella_red", Roof = "roof_thatch", Outfit = "_beach",
+                Landmark = "sandcastle", Second = "umbrella_red", Roof = "roof_thatch", Outfit = "_beach", Vehicle = "surfvan", Kitchen = "beach",
                 Props = new[] { "umbrella_blue", "umbrella_yellow", "palm", "palm" },
             },
             World.Snow => new Look
             {
-                World = w, Day = true, Lights = true,
-                Sky = new(0xB4, 0xC9, 0xE4, 255), Ground = new(0xC9, 0xD5, 0xE8, 255), Road = new(0x4A, 0x50, 0x68, 255),
-                Pave = new(0x7D, 0x8A, 0xA4, 255), Paint = new(0xFF, 0xFF, 0xFF, 255), Kerb = new(0xE6, 0xEE, 0xF9, 255),
-                Dash = new(0xFF, 0xD3, 0x6E, 255),
-                Landmark = "snowman", Second = "ice_block", Roof = "roof_snow", Outfit = "_snow",
-                Props = new[] { "pine", "snowman", "pine", "pine" },
+                World = w, Day = true,
+                // world2.py: bg DDEFF6, ground E6ECF4, ring road 7E8296, asphalt 5C6072 (no kerb), soft marks C9CED8.
+                Sky = new(0xDD, 0xEF, 0xF6, 255), Ground = new(0xE6, 0xEC, 0xF4, 255), Road = new(0x7E, 0x82, 0x96, 255),
+                Pave = new(0x5C, 0x60, 0x72, 255), Paint = new(0xC9, 0xCE, 0xD8, 255), Kerb = new(0x5C, 0x60, 0x72, 255),
+                Dash = new(0xFF, 0xC9, 0x3C, 255),
+                Landmark = "snowman", Second = "ice_block", Roof = "roof_snow", Outfit = "_snow", Vehicle = "snowcat", Kitchen = "snow",
+                Props = new[] { "pine", "pine", "pine", "pine" },
             },
             World.Park => new Look
             {
@@ -86,12 +86,12 @@ namespace SnackJam.Game
                 Sky = new(0xA8, 0xD8, 0xEE, 255), Ground = new(0x84, 0xB5, 0x6E, 255), Road = new(0x5E, 0x63, 0x70, 255),
                 Pave = new(0xB8, 0xB0, 0xA2, 255), Paint = new(0xFF, 0xFF, 0xFF, 255), Kerb = new(0xEE, 0xE8, 0xDC, 255),
                 Dash = new(0xFF, 0xD3, 0x6E, 255),
-                Landmark = "fountain", Second = "planter", Outfit = "",
+                Landmark = "fountain", Second = "planter", Outfit = "", Vehicle = "tuktuk", Kitchen = "park",
                 Props = new[] { "pine", "umbrella_yellow", "pine", "umbrella_red" },
             },
             _ => new Look
             {
-                World = w, Lights = true,
+                World = w,
                 Sky = new(0x3B, 0x35, 0x50, 255), Ground = new(0x2C, 0x27, 0x3C, 255), Road = new(0x37, 0x32, 0x4B, 255),
                 Pave = new(0x58, 0x53, 0x72, 255), Paint = new(0xD6, 0xCF, 0xEA, 255), Kerb = new(0xC9, 0xC1, 0xDD, 255),
                 Dash = new(0xFF, 0xD3, 0x6E, 255),
@@ -101,7 +101,7 @@ namespace SnackJam.Game
         };
 
         /// <summary>Amber glow under each tray (the last free one warns) and red (all full), by tray index.</summary>
-        public readonly List<GameObject> TrayAmber = new(), TrayRed = new();
+        public readonly List<GameObject> TrayAmber = new(), TrayRed = new(), BayLit = new();
         /// <summary>Dashed slot where Extra Bay would add a tray; tap it to use the booster. Null once used.</summary>
         public Transform ExtraSlot;
         /// <summary>Tray positions are laid out for this many, the ghost slot included, so nothing jumps when it is used.</summary>
@@ -148,23 +148,27 @@ namespace SnackJam.Game
             _ => 270,
         }, 0);
 
-        /// <summary>
-        /// People face the camera and lean back a little, tipping faces up to it, so faces read from the high game camera
-        /// like in the design render instead of showing mostly the tops of heads.
-        /// </summary>
-        public static Quaternion FaceCamera(float turn) => Quaternion.Euler(30, 0, 0) * Quaternion.Euler(0, 180 + turn, 0);
+        /// <summary>People stand upright and face the camera, turned by <paramref name="turn"/> degrees (positive = to their left).</summary>
+        public static Quaternion FaceCamera(float turn) => Quaternion.Euler(0, 180 + turn, 0); // upright, as in the render
 
         public Vector3 TrayPos(int i, int count) => new((i - (count - 1) / 2f) * TrayGap, 0, TrayZ);
 
         /// <summary>Servings shown on a conveyor: the one on the pickup plate and the next 3 riding behind it.</summary>
         public const int OnBelt = 4;
+        /// <summary>Snow glows a touch so it stays white in shade, like the render's soft bounce light.</summary>
+        const float Bright = 0.3f;
 
         /// <summary>World position of serving <paramref name="step"/> on conveyor <paramref name="k"/> (0 = pickup plate).</summary>
-        public Vector3 StepPos(int k, int step) => Stands[k].TransformPoint(
-            step == 0 ? new Vector3(0, 0.23f, -0.55f) : new Vector3(0, 0.2f, -0.1f + (Mathf.Min(step, OnBelt) - 1) * 0.4f));
+        public Vector3 StepPos(int k, int step) => Stands[k].TransformPoint(StepPos(step));
+
+        /// <summary>Inside the hatch behind the top step: where new servings come out of the kitchen from.</summary>
+        public Vector3 HatchPos(int k) => Stands[k].TransformPoint(StepPos(OnBelt - 1) + new Vector3(0, 0, 0.45f));
+
+        static Vector3 StepPos(int step) =>
+            new Vector3(0, 0.14f + Mathf.Min(step, OnBelt - 1) * 0.3f, -1.05f + Mathf.Min(step, OnBelt - 1) * 0.2f);
 
         /// <summary>Size of a serving on the conveyor: the one to pick up is big, as in the design.</summary>
-        public static float DishScale(int step) => step == 0 ? 1.7f : 1.25f;
+        public static float DishScale(int step) => step == 0 ? 2.0f : 1.62f; // render: 2.1 and 1.7 of the bare plate
 
         /// <summary>Covered cloches at the back of each conveyor: shown while more servings wait than fit on the belt.</summary>
         public readonly List<GameObject> Cloches = new();
@@ -184,20 +188,52 @@ namespace SnackJam.Game
 
         public void AddTray()
         {
-            var t = Spawn("tray", Root).transform;
-            t.localScale = new Vector3(1, 1, 1.5f); // long enough for a 2-3 cell truck
-            // Painted bay lines either side, like a parking slot, and the warning glows underneath.
-            foreach (var sx in new[] { -1, 1 })
-                Part(t, PrimitiveType.Cube, new Vector3(sx * TrayGap / 2, 0.004f, 0), new Vector3(0.04f, 0.004f, 1.08f), new Color32(0xFF, 0xFF, 0xFF, 255), 0.2f);
-            TrayAmber.Add(Glow(t, new Color32(0xFF, 0xAA, 0x28, 255)));
+            var t = new GameObject("Bay").transform;
+            t.SetParent(Root, false);
+            BayPaint(t);
+            var white = new Color32(0xFF, 0xFF, 0xFF, 255);
+            foreach (var sx in new[] { -1, 1 }) // chevron pointing in, toward the kitchen
+                Part(t, PrimitiveType.Cube, new Vector3(sx * 0.09f, 0.152f, -0.38f), new Vector3(0.26f, 0.01f, 0.06f), white, 0.3f).transform.localRotation = Quaternion.Euler(0, sx * 35, 0);
+            Part(t, PrimitiveType.Cube, new Vector3(0, 0.18f, 0.46f), new Vector3(0.5f, 0.07f, 0.1f), new Color32(0x2B, 0x2F, 0x3A, 255), 0.3f); // wheel stop
+            Part(t, PrimitiveType.Cylinder, new Vector3(0, 0.152f, 0.1f), new Vector3(0.34f, 0.005f, 0.34f), white, 0.3f); // number disc (the number is a HUD label)
+            var lit = new GameObject("KerbLit"); // a truck is filling here: the kerb glows warm all round it
+            lit.transform.SetParent(t, false);
+            Rounded(lit.transform, 0.04f, 0.141f, 0.965f, 1.425f, 0.14f, new Color32(0xFF, 0xC4, 0x6B, 255), 2f);
+            lit.SetActive(false);
+            BayLit.Add(lit);
+            TrayAmber.Add(Glow(t, new Color32(0x8E, 0x74, 0x52, 255), 0f)); // last free tray: a dark amber base; the warm kitchen lights lift it to a soft amber, quieter than a filling bay's kerb
             TrayRed.Add(Glow(t, new Color32(0xFF, 0x3B, 0x3B, 255)));
             Trays.Add(t);
             for (var i = 0; i < Trays.Count; i++) Trays[i].position = TrayPos(i, TraySlots);
         }
 
-        static GameObject Glow(Transform tray, Color32 c)
+        /// <summary>
+        /// A bay's slice of the concrete apron and its kerbed pad: a raised slab with a white rounded kerb (canvas board 52,
+        /// design A, art/blender/world_render.py BAYS=A). The extra bay's pad is paler, as it is closed.
+        /// </summary>
+        void BayPaint(Transform t, bool closed = false)
         {
-            var g = Part(tray, PrimitiveType.Cube, new Vector3(0, 0.002f, 0), new Vector3(0.98f, 0.003f, 1.04f), c, 0.2f, 1.6f);
+            var apron = Color32.Lerp(W.Pave, new Color32(0xFF, 0xFF, 0xFF, 255), W.Day ? 0.75f : 0.15f); // night: barely lighter than the lot, no glare
+            Part(t, PrimitiveType.Cube, new Vector3(0, 0.02f, 0), new Vector3(TrayGap + 0.01f, 0.04f, 1.9f), apron, 0.15f);
+            Rounded(t, 0.04f, 0.14f, 0.96f, 1.42f, 0.14f, Color32.Lerp(apron, new Color32(0xFF, 0xFF, 0xFF, 255), 0.8f));
+            var pad = Color32.Lerp(W.Pave, apron, W.Day ? 0.6f : 0.5f); // winter: B9C2D2 between asphalt and concrete
+            Rounded(t, 0.05f, 0.15f, 0.82f, 1.28f, 0.1f, closed ? Color32.Lerp(pad, apron, 0.8f) : pad);
+        }
+
+        /// <summary>A slab with rounded corners from y0 to y1: two crossed boxes and a post in each corner.</summary>
+        static void Rounded(Transform t, float y0, float y1, float w, float d, float r, Color32 c, float glow = 0)
+        {
+            var h = y1 - y0; var y = (y0 + y1) / 2;
+            Part(t, PrimitiveType.Cube, new Vector3(0, y, 0), new Vector3(w - 2 * r, h, d), c, 0.2f, glow);
+            Part(t, PrimitiveType.Cube, new Vector3(0, y, 0), new Vector3(w, h, d - 2 * r), c, 0.2f, glow);
+            foreach (var sx in new[] { -1, 1 })
+            foreach (var sz in new[] { -1, 1 })
+                Part(t, PrimitiveType.Cylinder, new Vector3(sx * (w / 2 - r), y, sz * (d / 2 - r)), new Vector3(2 * r, h / 2, 2 * r), c, 0.2f, glow);
+        }
+
+        static GameObject Glow(Transform tray, Color32 c, float glow = 1.6f)
+        {
+            var g = Part(tray, PrimitiveType.Cube, new Vector3(0, 0.151f, 0), new Vector3(0.8f, 0.004f, 1.26f), c, 0.2f, glow); // under the number disc
             g.SetActive(false);
             return g;
         }
@@ -207,14 +243,17 @@ namespace SnackJam.Game
         {
             var g = new GameObject("ExtraSlot").transform;
             g.SetParent(Root, false);
-            var dash = new Color32(0x3A, 0x34, 0x4C, 255);
             const float w = 0.86f, d = 1.4f;
-            for (var x = -w / 2 + 0.08f; x < w / 2; x += 0.2f)
-            foreach (var z in new[] { -d / 2, d / 2 })
-                Part(g, PrimitiveType.Cube, new Vector3(x, 0.01f, z), new Vector3(0.1f, 0.008f, 0.04f), dash, 0.2f);
-            for (var z = -d / 2 + 0.1f; z < d / 2; z += 0.2f)
-            foreach (var x in new[] { -w / 2, w / 2 })
-                Part(g, PrimitiveType.Cube, new Vector3(x, 0.01f, z), new Vector3(0.04f, 0.008f, 0.1f), dash, 0.2f);
+            BayPaint(g, true);
+            var gold = new Color32(0xFF, 0xC9, 0x3C, 255);
+            Part(g, PrimitiveType.Cube, new Vector3(0, 0.66f, -0.64f), new Vector3(0.2f, 0.16f, 0.06f), gold, 0.5f); // padlock: body and shackle
+            foreach (var sx in new[] { -1, 1 })
+                Part(g, PrimitiveType.Cube, new Vector3(sx * 0.055f, 0.78f, -0.64f), new Vector3(0.03f, 0.1f, 0.03f), new Color32(0x9A, 0xA3, 0xB5, 255), 0.6f);
+            Part(g, PrimitiveType.Cube, new Vector3(0, 0.83f, -0.64f), new Vector3(0.14f, 0.03f, 0.03f), new Color32(0x9A, 0xA3, 0xB5, 255), 0.6f);
+            foreach (var sx in new[] { -1, 1 })
+                Part(g, PrimitiveType.Cylinder, new Vector3(sx * 0.42f, 0.26f, -0.62f), new Vector3(0.12f, 0.225f, 0.12f), new Color32(0xFF, 0xC9, 0x3C, 255), 0.4f);
+            Part(g, PrimitiveType.Cylinder, new Vector3(0, 0.38f, -0.62f), new Vector3(0.03f, 0.42f, 0.03f), new Color32(0xEF, 0x47, 0x6F, 255), 0.4f)
+                .transform.localRotation = Quaternion.Euler(0, 0, 90);
             var col = g.gameObject.AddComponent<BoxCollider>();
             col.size = new Vector3(w, 0.3f, d);
             col.center = new Vector3(0, 0.15f, 0);
@@ -225,7 +264,7 @@ namespace SnackJam.Game
         {
             var s = new GameObject($"Conveyor_{k}").transform;
             s.SetParent(Root, false);
-            s.localPosition = new Vector3((k - (count - 1) / 2f) * StandGap, 0.14f, StandZ + 0.2f);
+            s.localPosition = new Vector3((k - (count - 1) / 2f) * StandGap, 0, StandZ);
             Stands.Add(s);
             Conveyor(s);
             var list = new List<Transform>();
@@ -243,25 +282,34 @@ namespace SnackJam.Game
         /// Conveyor pass (concepts.py counter): a dark belt between steel rails runs toward the trays; the front serving
         /// waits on a glowing pickup plate at the belt end, the rest wait as covered cloches at the start.
         /// </summary>
+        /// <summary>
+        /// Kitchen pass: the serving to pick up waits big on a lit counter at the front, nearest the bays; the next ones
+        /// wait on a stepped shelf that climbs back to the hatch, each step high enough to clear the one in front from the
+        /// game camera, so the queue reads in order and nothing overlaps. Stand at StandZ, building front at -0.3.
+        /// </summary>
         void Conveyor(Transform s)
         {
-            var steel = new Color32(0x9A, 0xA3, 0xB2, 255);
-            Part(s, PrimitiveType.Cube, new Vector3(0, 0.08f, 0.25f), new Vector3(0.7f, 0.16f, 2.0f), steel, 0.6f);
-            Part(s, PrimitiveType.Cube, new Vector3(0, 0.17f, 0.25f), new Vector3(0.58f, 0.03f, 1.95f), new Color32(0x2B, 0x2F, 0x3A, 255), 0.25f);
-            var belt = s.gameObject.AddComponent<Belt>();
-            for (var i = 0; i < 11; i++)
-                belt.Slats.Add(Part(s, PrimitiveType.Cube, new Vector3(0, 0.187f, -0.65f + i * 0.18f), new Vector3(0.58f, 0.004f, 0.02f), new Color32(0x5A, 0x60, 0x72, 255), 0.3f).transform);
-            Belts.Add(belt);
-            foreach (var sx in new[] { -1, 1 })
-                Part(s, PrimitiveType.Cube, new Vector3(sx * 0.33f, 0.2f, 0.25f), new Vector3(0.05f, 0.08f, 2.05f), steel, 0.6f);
-            foreach (var z in new[] { -0.72f, 1.22f })
-                Part(s, PrimitiveType.Cylinder, new Vector3(0, 0.12f, z), new Vector3(0.22f, 0.35f, 0.22f), steel, 0.6f).transform.localRotation = Quaternion.Euler(0, 0, 90);
-            Part(s, PrimitiveType.Cylinder, new Vector3(0, 0.2f, -0.55f), new Vector3(0.62f, 0.016f, 0.62f), new Color32(0xF4, 0xEE, 0xE2, 255), 0.4f);
-            Part(s, PrimitiveType.Cylinder, new Vector3(0, 0.19f, -0.55f), new Vector3(0.7f, 0.008f, 0.7f), new Color32(0xFF, 0xE5, 0x8A, 255), 0.3f, 2f);
-            var cloches = new GameObject("Cloches");
+            var cream = new Color32(0xFF, 0xF3, 0xDF, 255);
+            var wood = new Color32(0x8C, 0x5A, 0x3C, 255);
+            Part(s, PrimitiveType.Cube, new Vector3(0, 0.98f, -0.31f), new Vector3(0.82f, 0.72f, 0.06f), new Color32(0x6B, 0x4A, 0x33, 255), 0.2f, 0.6f); // hatch
+            for (var i = 0; i < 6; i++)
+                Part(s, PrimitiveType.Cube, new Vector3(-0.46f + 0.92f / 6 * (i + 0.5f), 1.4f, -0.5f), new Vector3(0.155f, 0.025f, 0.42f),
+                    i % 2 == 0 ? new Color32(0xEF, 0x47, 0x6F, 255) : cream, 0.3f).transform.localRotation = Quaternion.Euler(20, 0, 0);
+            for (var m = 1; m < OnBelt; m++) // shelf steps, from the ground up to under each waiting serving
+            {
+                var top = StepPos(m);
+                Part(s, PrimitiveType.Cube, new Vector3(0, top.y / 2, top.z), new Vector3(0.74f, top.y, 0.2f), cream, 0.2f);
+                Part(s, PrimitiveType.Cube, new Vector3(0, top.y - 0.015f, top.z - 0.005f), new Vector3(0.78f, 0.03f, 0.22f), wood, 0.3f);
+            }
+            var pick = StepPos(0);
+            Part(s, PrimitiveType.Cube, new Vector3(0, pick.y / 2, pick.z), new Vector3(0.86f, pick.y, 0.42f), wood, 0.3f); // pickup counter
+            Part(s, PrimitiveType.Cylinder, new Vector3(0, pick.y + 0.004f, pick.z), new Vector3(0.7f, 0.004f, 0.7f), new Color32(0xFF, 0xE5, 0x8A, 255), 0.3f, 2f);
+            Part(s, PrimitiveType.Cylinder, new Vector3(0, pick.y + 0.008f, pick.z), new Vector3(0.6f, 0.006f, 0.6f), new Color32(0xF4, 0xEE, 0xE2, 255), 0.4f);
+            Belts.Add(s.gameObject.AddComponent<Belt>()); // no slats: Kick() is a no-op, kept for the game's call
+            var cloches = new GameObject("Cloches"); // more servings waiting inside than fit on the shelf
             cloches.transform.SetParent(s, false);
-            for (var k = 0; k < 3; k++)
-                Part(cloches.transform, PrimitiveType.Sphere, new Vector3(-0.15f + k * 0.15f, 0.24f + (k % 2) * 0.02f, 1.08f), new Vector3(0.22f, 0.17f, 0.22f), new Color32(0xD8, 0xDE, 0xE8, 255), 0.75f);
+            for (var k = 0; k < 2; k++)
+                Part(cloches.transform, PrimitiveType.Sphere, new Vector3(-0.2f + k * 0.4f, 1.1f, -0.36f), new Vector3(0.16f, 0.12f, 0.16f), new Color32(0xD8, 0xDE, 0xE8, 255), 0.75f);
             Cloches.Add(cloches);
         }
 
@@ -292,7 +340,8 @@ namespace SnackJam.Game
 
         void AddTruck(string id, TruckDef t)
         {
-            var go = Spawn(t.Length switch { 1 => $"truck_{t.Color.Name()}", 2 => $"truck_{t.Color.Name()}_long", _ => $"truck_{t.Color.Name()}_xl" }, Root);
+            var model = $"{W.Vehicle}_{t.Color.Name()}" + t.Length switch { 1 => "", 2 => "_long", _ => "_xl" };
+            var go = Spawn(model, Root);
             go.name = id;
             Bodies[id] = go.GetComponentsInChildren<Renderer>();
             go.transform.SetPositionAndRotation(Cell(t.X, t.Y), Facing(t.Facing));
@@ -302,6 +351,7 @@ namespace SnackJam.Game
             col.center = new Vector3(0, 0.45f, -(t.Length - 1) / 2f);
             col.size = new Vector3(0.9f, 0.9f, 0.9f + (t.Length - 1));
             Trucks[id] = go.transform;
+            Decal(go, Rewards.On(t.Color.Name()), model);
             go.AddComponent<Exhaust>().Length = t.Length;
             // Soft contact shadow: grounds the truck the way ambient occlusion does in the renders.
             var blob = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -333,23 +383,29 @@ namespace SnackJam.Game
             }
             if (t.Frozen > 0)
             {
-                // A thin snow blanket over the roof with a few lumps and drips over the edges, so the truck still reads.
+                // Lumpy snow: uneven mounds on the roof, drifts down the sides and against nose and tail, icicles.
                 var cap = new GameObject("Snow");
                 cap.transform.SetParent(go.transform, false);
-                var snow = new Color32(0xF2, 0xF6, 0xFF, 255);
+                var snow = new Color32(0xF4, 0xF8, 0xFF, 255);
+                var ice = new Color32(0xC8, 0xE6, 0xFA, 255);
                 var mid = -(t.Length - 1) / 2f;
-                var len = 0.95f * t.Length;
-                Part(cap.transform, PrimitiveType.Sphere, new Vector3(0, 0.9f, mid), new Vector3(0.9f, 0.12f, len), snow, 0.35f);
                 var rnd = new System.Random(id.GetHashCode());
-                for (var k = 0; k < 2 + t.Length; k++)
-                {
-                    var z = mid + ((float)rnd.NextDouble() - 0.5f) * (len - 0.3f);
-                    var x = ((float)rnd.NextDouble() - 0.5f) * 0.5f;
-                    Part(cap.transform, PrimitiveType.Sphere, new Vector3(x, 0.95f, z), Vector3.one * (0.16f + (float)rnd.NextDouble() * 0.08f), snow, 0.35f);
-                }
+                float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
+                // A blanket under the dish plate, then mounds along both roof edges so the dish still pokes out.
+                Part(cap.transform, PrimitiveType.Sphere, new Vector3(0, 0.83f, mid), new Vector3(0.96f, 0.16f, 0.96f * t.Length), snow, 0.3f, Bright);
+                for (var k = 0; k < 4 * t.Length; k++)
+                    Part(cap.transform, PrimitiveType.Sphere, new Vector3((k % 2 * 2 - 1) * R(0.24f, 0.34f), R(0.9f, 0.96f), mid + ((k / 2 + 0.5f) / (2 * t.Length) - 0.5f) * 0.9f * t.Length + R(-0.1f, 0.1f)),
+                        new Vector3(R(0.3f, 0.42f), R(0.2f, 0.3f), R(0.4f, 0.55f)), snow, 0.3f, Bright);
                 foreach (var sx in new[] { -1, 1 })
-                    for (var k = 0; k < t.Length; k++)
-                        Part(cap.transform, PrimitiveType.Sphere, new Vector3(sx * 0.44f, 0.82f, mid + (k - (t.Length - 1) / 2f) * 0.8f + sx * 0.15f), new Vector3(0.07f, 0.16f, 0.09f), snow, 0.35f);
+                    for (var k = 0; k < 2 * t.Length; k++)
+                    {
+                        var z = mid + ((k + 0.5f) / (2 * t.Length) - 0.5f) * 0.9f * t.Length;
+                        Part(cap.transform, PrimitiveType.Sphere, new Vector3(sx * 0.46f, R(0.05f, 0.12f), z), new Vector3(R(0.2f, 0.3f), R(0.24f, 0.38f), R(0.4f, 0.55f)), snow, 0.3f, Bright);
+                        if (k % 2 == 0)
+                            Part(cap.transform, PrimitiveType.Capsule, new Vector3(sx * 0.44f, 0.72f, z + R(-0.1f, 0.1f)), new Vector3(0.035f, R(0.06f, 0.1f), 0.035f), ice, 0.8f);
+                    }
+                foreach (var z in new[] { 0.55f, -(t.Length - 1) - 0.55f })
+                    Part(cap.transform, PrimitiveType.Sphere, new Vector3(R(-0.1f, 0.1f), 0.06f, z), new Vector3(R(0.75f, 0.95f), R(0.26f, 0.36f), 0.4f), snow, 0.3f, Bright);
                 Snow[id] = cap;
             }
             if (t.Hidden)
@@ -372,7 +428,7 @@ namespace SnackJam.Game
             }
         }
 
-        /// <summary>Everything that is not played with: plaza, deck, stalls, lights, lamps, plants, chefs, shoppers.</summary>
+        /// <summary>Everything that is not played with: plaza, kitchen building, corner props, chefs.</summary>
         void Set(float standsW)
         {
             var g = GameObject.CreatePrimitive(PrimitiveType.Plane);
@@ -382,38 +438,18 @@ namespace SnackJam.Game
             Paint(g, W.Ground, 0.1f); // night is darker than the design bg: exposure lifts it back
             Kill(g.GetComponent<Collider>());
 
-            var wide = Mathf.Max(1, (standsW + 0.4f) / 4.6f); // deck model is 4.6 wide, made for 4 stands
-            var deck = Spawn("deck", Root).transform;
-            deck.localPosition = new Vector3(0, 0, StandZ + 0.2f);
-            deck.localScale = new Vector3(wide, 1, 1);
-
-            var stallX = new[] { -2.3f, -0.8f, 0.8f, 2.3f };
-            var stallC = new[] { "red", "green", "blue", "purple" };
-            for (var i = 0; i < 4; i++)
-            {
-                var s = Spawn($"stall_{stallC[i]}", Root).transform;
-                s.localPosition = new Vector3(stallX[i] * wide, 0, StandZ + (i is 0 or 3 ? 1.65f : 1.8f));
-                s.localRotation = Quaternion.Euler(0, 180, 0);
-                if (W.Roof != null) Spawn(W.Roof, s);
-                if (!W.Day) Glow(s.position + new Vector3(0.35f, 0.95f, -0.35f), 1.6f, 0.6f);
-                steam.Add(s.position + new Vector3(0, 1.45f, -0.1f)); // rising over the stall from its cooking pot
-            }
-            if (W.Lights)
-            {
-                var back = Spawn("lights_back", Root).transform;
-                back.localPosition = new Vector3(0, 0, StandZ + 1.55f);
-                back.localScale = new Vector3(Mathf.Max(1, ViewWidth / DesignWidth), 1, 1);
-                var front = Spawn("lights_front", Root).transform;
-                front.localPosition = new Vector3(0, 0, TrayZ - 1.2f);
-                front.localScale = back.localScale;
-            }
+            // Kitchen building behind the passes (canvas WorldNew2); its chimney steams.
+            var kitchen = Spawn($"kitchen_{W.Kitchen}", Root).transform;
+            kitchen.localPosition = new Vector3(0, 0, StandZ - 0.3f);
+            kitchen.localRotation = Quaternion.Euler(0, 180, 0);
+            kitchen.localScale = new Vector3(Mathf.Max(1, (standsW + 0.6f) / 5.6f), 1, 1);
+            steam.Add(kitchen.TransformPoint(new Vector3(-2.2f, 2.1f, -0.9f)));
 
             // Decor stays outside the road: the bottom corners beside the queue, the top corners beside the trays.
-            var side = RingX + 0.55f;
             var corners = new[]
             {
-                new Vector3(-(ViewWidth / 2 - 0.15f), 0, TrayZ - 0.1f), new Vector3(ViewWidth / 2 - 0.15f, 0, TrayZ - 0.1f),
-                new Vector3(-side, 0, LotBottom - Ring - 0.55f), new Vector3(side, 0, LotBottom - Ring - 0.55f),
+                new Vector3(-(RingX + 0.5f), 0, TrayZ + 0.5f), new Vector3(RingX + 0.55f, 0, TrayZ + 0.7f),
+                new Vector3(-(RingX + 0.65f), 0, CrowdZ + 1.2f), new Vector3(RingX + 0.65f, 0, CrowdZ + 1.4f),
             };
             for (var i = 0; i < 4; i++)
             {
@@ -424,36 +460,11 @@ namespace SnackJam.Game
                 if (W.Props[i] == "lamp_post") Glow(p + Vector3.up * 1.75f, 3.2f, 1.4f);
                 if (!W.Day && i < 2) Glow(new Vector3(p.x, 1.75f, LotTop + Ring), 3.2f, 1.0f);
             }
+            foreach (var sx in new[] { -1, 1 })
+                Spawn("lamp_post", Root).transform.localPosition = new Vector3(sx * (RingX + 0.1f), 0, TrayZ - 0.9f);
             Extras();
             Root.gameObject.AddComponent<Steam>().At = steam;
 
-            foreach (var sx in new[] { -1, 1 })
-            {
-                var chef = Npc("chef", new Vector3(sx * (standsW / 2 + 0.35f), 0.14f, StandZ), -sx * 15, 1.05f, false);
-                chef.Arms = chef.Chef = true;
-                Chefs.Add(chef);
-            }
-            var shop = new[] { (-2.75f, 1.05f, 20f), (-1.55f, 1.3f, -10f), (1.6f, 1.25f, 15f), (2.85f, 1.0f, -25f) };
-            for (var k = 0; k < shop.Length; k++)
-            {
-                var sh = Npc($"shopper_{k}", new Vector3(shop[k].Item1 * wide, 0, StandZ + shop[k].Item2), shop[k].Item3, 1, true);
-                sh.Arms = true;
-                if (k % 3 == 0) sh.Eat(DishModel(k == 0 ? Dish.Red : Dish.Yellow, sh.transform, true)); // strolling with a snack
-            }
-        }
-
-        /// <summary>A background person that idles, looks around and (if it wanders) strolls between nearby spots.</summary>
-        Alive Npc(string model, Vector3 at, float turn, float scale, bool wander)
-        {
-            var holder = new GameObject(model).transform;
-            holder.SetParent(Root, false);
-            holder.localPosition = at;
-            var body = Spawn(model, holder).transform;
-            body.localScale = Vector3.one * scale;
-            var a = body.gameObject.AddComponent<Alive>();
-            a.Turn = turn;
-            a.Wander = wander;
-            return a;
         }
 
         /// <summary>Warm point light, standing in for the render's lamp and lantern lights.</summary>
@@ -488,20 +499,23 @@ namespace SnackJam.Game
             if (W.Planks)
                 for (var z = -h / 2 + 0.3f; z < h / 2; z += 0.3f)
                     Quad(lot, new Vector3(0, 0.016f, z), new Vector2(w + 0.1f, 0.02f), new Color32(0x9A, 0x74, 0x44, 255));
-            // A dot on every cell (no painted bays: they stayed behind as stray lines once their truck left).
-            var taken = new HashSet<(int, int)>(level.Blockers);
-            for (var y = 0; y < level.GridHeight; y++)
-            for (var x = 0; x < level.GridWidth; x++)
-                if (!taken.Contains((x, y))) Quad(lot, Cell(x, y) + Vector3.up * 0.018f, new Vector2(0.07f, 0.07f), W.Paint);
-            // Dashed centre line round the ring and along the top road.
-            for (var x = -(ViewWidth / 2 + 3); x < ViewWidth / 2 + 3; x += 0.34f)
+            // Soft painted cross on every cell corner (world2.py): a parking grid that never leaves stray lines.
+            for (var y = 0; y <= level.GridHeight; y++)
+            for (var x = 0; x <= level.GridWidth; x++)
             {
-                Quad(lot, new Vector3(x, 0.012f, rz), new Vector2(0.17f, 0.04f), W.Dash);
-                if (Mathf.Abs(x) < rx) Quad(lot, new Vector3(x, 0.012f, -rz), new Vector2(0.17f, 0.04f), W.Dash);
+                var c = new Vector3((x - level.GridWidth / 2f) * S, 0.018f, (level.GridHeight / 2f - y) * S);
+                Quad(lot, c, new Vector2(0.2f, 0.03f), W.Paint);
+                Quad(lot, c, new Vector2(0.03f, 0.2f), W.Paint);
             }
-            for (var z = -rz + 0.17f; z < rz; z += 0.34f)
+            // Dashed centre line round the ring and along the top road.
+            for (var x = -(ViewWidth / 2 + 3); x < ViewWidth / 2 + 3; x += 0.6f)
+            {
+                Quad(lot, new Vector3(x, 0.012f, rz), new Vector2(0.28f, 0.05f), W.Dash);
+                if (Mathf.Abs(x) < rx) Quad(lot, new Vector3(x, 0.012f, -rz), new Vector2(0.28f, 0.05f), W.Dash);
+            }
+            for (var z = -rz + 0.3f; z < rz; z += 0.6f)
             foreach (var x in new[] { -rx, rx })
-                Quad(lot, new Vector3(x, 0.012f, z), new Vector2(0.04f, 0.17f), W.Dash);
+                Quad(lot, new Vector3(x, 0.012f, z), new Vector2(0.05f, 0.28f), W.Dash);
 
             for (var i = 0; i < level.Blockers.Count; i++)
             {
@@ -586,16 +600,15 @@ namespace SnackJam.Game
         {
             if (W.World == World.Snow)
             {
-                for (var k = 0; k < 12; k++)
+                var rnd = new System.Random(21);
+                float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
+                void Lump(Vector3 at, float r, float flat) =>
+                    Part(Root, PrimitiveType.Sphere, at, new Vector3(2 * r, 2 * r * flat, 2 * r), new Color32(0xF4, 0xF8, 0xFF, 255), 0.3f, Bright);
+                for (var z = -RingZ - 0.2f; z < RingZ + 0.3f; z += 0.32f)
                 foreach (var sx in new[] { -1, 1 })
-                {
-                    var b = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                    Kill(b.GetComponent<Collider>());
-                    b.transform.SetParent(Root, false);
-                    b.transform.localPosition = new Vector3(sx * (RingX + 0.62f), 0.02f, Mathf.Lerp(-RingZ - 0.3f, RingZ - 0.4f, k / 11f));
-                    b.transform.localScale = new Vector3(0.4f, 0.2f, 0.6f);
-                    Paint(b, new Color32(0xFF, 0xFF, 0xFF, 255), 0.5f);
-                }
+                    Lump(new Vector3(sx * (RingX + 0.5f + R(0, 0.08f)), 0, z), R(0.22f, 0.32f), 0.5f);
+                for (var x = -RingX - 0.3f; x < RingX + 0.3f; x += 0.36f)
+                    Lump(new Vector3(x, 0, -RingZ - 0.5f - R(0, 0.06f)), R(0.16f, 0.22f), 0.3f);
                 new GameObject("Snowfall").AddComponent<Snowfall>().transform.SetParent(Root, false);
             }
             if (W.World == World.Beach)
@@ -663,6 +676,71 @@ namespace SnackJam.Game
             return contact;
         }
 
+        static readonly Dictionary<string, Material> DecalMats = new();
+
+        /// <summary>
+        /// Each vehicle's side decal plate (Blender y, z, outer x; mirrors plate() in art/blender/rewards.py). Blender y is Unity -z.
+        /// </summary>
+        static (float y, float z, float x, float size) Plate(string model)
+        {
+            var kind = model.Split('_')[0];
+            var cells = model.EndsWith("_xl") ? 3 : model.EndsWith("_long") ? 2 : 1;
+            const float front = -0.45f;
+            return kind switch
+            {
+                "snowcat" => (front + 0.18f, 0.53f, 0.425f, 0.18f),
+                "surfvan" => (cells == 3 ? 0.375f : (cells - 1) / 2f, 0.33f, 0.445f, 0.13f),
+                "tuktuk" => ((front + 0.12f + (cells > 1 ? front + 0.55f : 0.45f) - 0.08f) / 2, 0.42f, 0.36f, 0.18f),
+                _ => (-0.28f, 0.5f, 0.445f, 0.18f),
+            };
+        }
+
+        /// <summary>
+        /// The decal a truck wears: its UI icon on quads, on the side plates and the back wall, white (gold for Star and
+        /// Crown), unlit like the contact shadow.
+        /// </summary>
+        public static void Decal(GameObject truck, string decal, string model)
+        {
+            foreach (var old in truck.GetComponentsInChildren<Transform>().Where(t => t.name == "Decal").ToList()) Object.Destroy(old.gameObject);
+            if (decal is null or "None") return;
+            var icon = Rewards.Decals.FirstOrDefault(d => d.name == decal).icon;
+            if (icon == null) return;
+            if (!DecalMats.TryGetValue(icon, out var m))
+            {
+                var c = decal is "Star" or "Crown" ? new Color32(0xFF, 0xC9, 0x3C, 255) : new Color32(0xF2, 0xF2, 0xF2, 255);
+                DecalMats[icon] = m = new Material(Shader.Find("Sprites/Default")) { mainTexture = Resources.Load<Texture2D>($"UI/icon_{icon}"), color = c };
+            }
+            var back = 0f; // the back wall: the body's furthest point behind the origin, in the truck's own space
+            foreach (var f in truck.GetComponentsInChildren<MeshFilter>())
+            {
+                var b = f.sharedMesh.bounds;
+                for (var i = 0; i < 8; i++)
+                {
+                    var p = new Vector3((i & 1) == 0 ? b.min.x : b.max.x, (i & 2) == 0 ? b.min.y : b.max.y, (i & 4) == 0 ? b.min.z : b.max.z);
+                    back = Mathf.Min(back, truck.transform.InverseTransformPoint(f.transform.TransformPoint(p)).z);
+                }
+            }
+            void Quad(Vector3 at, float yaw, float size)
+            {
+                var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                q.name = "Decal";
+                Kill(q.GetComponent<Collider>());
+                q.layer = truck.layer;
+                q.transform.SetParent(truck.transform, false);
+                q.transform.SetLocalPositionAndRotation(at, Quaternion.Euler(0, yaw, 0));
+                q.transform.localScale = Vector3.one * size;
+                var r = q.GetComponent<Renderer>();
+                r.sharedMaterial = m;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            // The back wall (a quad faces -z: seen from behind). A tuk-tuk's is its cart's; a lone tuk-tuk has an open back.
+            if (!model.StartsWith("tuktuk_")) Quad(new Vector3(0, 0.6f, back - 0.004f), 0, 0.32f);
+            else if (model.Contains("_long") || model.Contains("_xl")) Quad(new Vector3(0, 0.5f, back - 0.004f), 0, 0.26f);
+            var side = Plate(model);
+            Quad(new Vector3(side.x + 0.004f, side.z, -side.y), -90, side.size); // faces +x
+            Quad(new Vector3(-side.x - 0.004f, side.z, -side.y), 90, side.size);
+        }
+
         public static GameObject Spawn(string model, Transform parent)
         {
             var prefab = Resources.Load<GameObject>($"Models/{model}");
@@ -691,6 +769,7 @@ namespace SnackJam.Game
                 f.transform.localPosition = new Vector3(Random.Range(-5f, 5f), Random.Range(0.2f, 6f), Random.Range(-9f, 9f));
                 f.transform.localScale = Vector3.one * Random.Range(0.04f, 0.07f);
                 BoardView.Paint(f, new Color32(0xFF, 0xFF, 0xFF, 255), 0.5f, 0.4f);
+                f.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; // no blotches on the snow
                 flakes.Add(f.transform);
             }
         }

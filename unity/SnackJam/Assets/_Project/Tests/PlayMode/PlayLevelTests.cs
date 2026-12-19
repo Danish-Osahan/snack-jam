@@ -82,6 +82,7 @@ namespace SnackJam.Tests
                     if (legal.Count == 0)
                     {
                         if (!game.Controller.ExtraBayAvailable) break;
+                        if (Wallet.Owned(Wallet.Item.Tray) == 0) Wallet.Give(Wallet.Item.Tray);
                         game.ExtraTray(); // the booster too, so the level can really be lost
                         while (game.Busy) yield return null;
                         continue;
@@ -121,9 +122,12 @@ namespace SnackJam.Tests
             Assert.IsNull(game.Guide);
         }
 
-        /// <summary>The app opens on Home; Journey lists the chapters; picking a level closes the menus and plays it.</summary>
+        /// <summary>
+        /// Splash, then a new player lands in their level while a returning one gets Home; every menu screen is captured
+        /// (splash, home, journey, profile, level intro, chapter complete) for comparison with the canvas.
+        /// </summary>
         [UnityTest]
-        public IEnumerator HomeAndMap()
+        public IEnumerator MenuScreens()
         {
             AudioListener.volume = 0;
             PlayerPrefs.SetInt("snackjam.best", 2); // a new player skips Home and lands in their level
@@ -131,19 +135,92 @@ namespace SnackJam.Tests
             yield return null;
             yield return null;
             var game = Object.FindFirstObjectByType<SnackJamGame>();
+            yield return new WaitForSeconds(0.6f);
+            yield return Capture(game, "menu_splash");
+            yield return new WaitForSeconds(1.6f);
             Assert.IsFalse(game.Hud.Menus.Open);
             Assert.AreEqual(2, game.LevelId);
-            PlayerPrefs.SetInt("snackjam.best", 14); // mid Beach Boardwalk: one chapter done, one open, two locked
+
+            PlayerPrefs.SetInt("snackjam.best", 21); // first level of Winter Fair, as on the canvas
             SceneManager.LoadScene("Main");
             yield return null;
             game = Object.FindFirstObjectByType<SnackJamGame>();
-            yield return new WaitForSeconds(1f);
+            yield return new WaitForSeconds(2.2f);
             Assert.IsTrue(game.Hud.Menus.Open);
-            Assert.AreEqual(14, game.LevelId);
-            yield return Capture(game, "home");
-            game.Hud.Menus.ShowMap();
+            Assert.AreEqual(21, game.LevelId);
+            yield return Capture(game, "menu_home");
+            foreach (var tab in new[] { "Journey", "Shop", "Garage", "Festival" })
+            {
+                game.Hud.Menus.ShowTab(tab);
+                yield return new WaitForSeconds(0.3f);
+                yield return Capture(game, $"menu_tab_{tab.ToLowerInvariant()}");
+            }
+            game.Hud.Menus.ShowProfile();
             yield return new WaitForSeconds(0.3f);
-            yield return Capture(game, "map");
+            yield return Capture(game, "menu_profile");
+            // Daily treats on day 3 and a crate holding Stripes, as on the canvas (GDaily, GCrate); the save is put back.
+            var keys = new[] { Rewards.DayKey, Rewards.CratesKey, Rewards.OpenedKey, Wallet.CoinsKey, Rewards.DecalKey("Stripes") };
+            var before = keys.Select(k => (k, PlayerPrefs.HasKey(k), PlayerPrefs.GetInt(k))).ToArray();
+            var last = PlayerPrefs.GetString(Rewards.LastKey);
+            PlayerPrefs.SetInt(Rewards.DayKey, 2);
+            PlayerPrefs.DeleteKey(Rewards.LastKey);
+            game.Hud.Menus.ShowTab("Home");
+            game.Hud.Menus.ShowDaily();
+            yield return new WaitForSeconds(0.3f);
+            yield return Capture(game, "menu_daily");
+            PlayerPrefs.DeleteKey(Rewards.DecalKey("Stripes"));
+            PlayerPrefs.SetInt(Rewards.OpenedKey, Enumerable.Range(0, 1000).First(n => Rewards.Draw(n).Decal == "Stripes"));
+            PlayerPrefs.SetInt(Rewards.CratesKey, 1);
+            var shown = false;
+            game.Hud.Menus.ShowCrate(() => shown = true);
+            Assert.IsTrue(Rewards.Owns("Stripes"));
+            Assert.AreEqual(0, Rewards.Crates);
+            yield return new WaitForSeconds(0.3f);
+            yield return Capture(game, "menu_crate");
+            Assert.IsFalse(shown);
+            game.Hud.Menus.ShowGarage("Stripes"); // "Put it on a truck": the Garage with Stripes picked
+            yield return new WaitForSeconds(0.4f);
+            yield return Capture(game, "menu_garage_decal");
+            // Every colour wears Stripes: each world's vehicle shows it on its side plates and back wall.
+            var colours = new[] { "red", "blue", "green", "yellow", "purple" };
+            foreach (var c in colours) Rewards.Put(c, "Stripes");
+            game.Hud.Menus.Hide();
+            foreach (var id in new[] { 3, 11, 21, 31 })
+            {
+                game.Load(id);
+                yield return new WaitForSeconds(0.5f);
+                yield return Capture(game, $"decals_level_{id:00}");
+            }
+            foreach (var c in colours) PlayerPrefs.DeleteKey(Rewards.OnKey(c));
+            foreach (var (k, had, v) in before) { if (had) PlayerPrefs.SetInt(k, v); else PlayerPrefs.DeleteKey(k); }
+            PlayerPrefs.SetString(Rewards.LastKey, last);
+            game.Load(21);
+            game.Hud.Menus.ShowIntro();
+            yield return new WaitForSeconds(0.3f);
+            yield return Capture(game, "menu_intro");
+            game.Hud.Menus.Hide();
+            game.Hud.Pause(true);
+            yield return Capture(game, "menu_pause");
+            game.Hud.Pause(false);
+            // Out of trays: +Tray offers one for coins and leaves the level's booster unused.
+            var trays = Wallet.Owned(Wallet.Item.Tray);
+            PlayerPrefs.SetInt(Wallet.KeyOf(Wallet.Item.Tray), 0);
+            game.ExtraTray();
+            Assert.IsTrue(game.Controller.ExtraBayAvailable);
+            Assert.AreEqual(0f, Time.timeScale);
+            yield return Capture(game, "buy_sheet");
+            game.Hud.Buy(false);
+            PlayerPrefs.SetInt(Wallet.KeyOf(Wallet.Item.Tray), trays);
+            Assert.IsTrue(game.Hud.Menus.EndsChapter(20));
+            game.Hud.Menus.ShowChapter(20);
+            yield return new WaitForSeconds(0.3f);
+            yield return Capture(game, "menu_chapter");
+            PlayerPrefs.SetInt("snackjam.best", 5); // the night world's Home
+            SceneManager.LoadScene("Main");
+            yield return null;
+            game = Object.FindFirstObjectByType<SnackJamGame>();
+            yield return new WaitForSeconds(2.2f);
+            yield return Capture(game, "menu_home_night");
             game.Load(3);
             yield return null;
             Assert.IsFalse(game.Hud.Menus.Open);
@@ -170,6 +247,41 @@ namespace SnackJam.Tests
             yield return Capture(game, $"cam_{look}");
             Time.timeScale = 1;
             (SnackJamGame.Pitch, SnackJamGame.Yaw, SnackJamGame.Fov) = was;
+        }
+
+        /// <summary>
+        /// Level 21 from the exact camera of the canvas render WorldNew2 (art/blender world2: pitch 42, vertical fov 20,
+        /// 41 back from (0, 0.4, 0.7)), no HUD, 900x1950 like the render, so the two can be compared side by side.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator DesignMatch()
+        {
+            AudioListener.volume = 0;
+            SceneManager.LoadScene("Main");
+            yield return null;
+            var game = Object.FindFirstObjectByType<SnackJamGame>();
+            yield return null;
+            game.Load(21);
+            yield return new WaitForSeconds(1.5f);
+            const int w = 900, h = 1950;
+            GameObject.Find("Crowd").transform.localScale = Vector3.one; // the render's people are not scaled up for the HUD band
+            var cam = Camera.main;
+            var rt = new RenderTexture(w, h, 24);
+            cam.targetTexture = rt;
+            cam.aspect = (float)w / h;
+            cam.orthographic = false;
+            cam.fieldOfView = 20;
+            var p = 42 * Mathf.Deg2Rad;
+            cam.transform.SetPositionAndRotation(new Vector3(0, 0.4f, 0.7f) + new Vector3(0, Mathf.Sin(p), -Mathf.Cos(p)) * 41, Quaternion.Euler(42, 0, 0));
+            cam.Render();
+            var tex = Read(rt, w, h);
+            Directory.CreateDirectory(Out);
+            File.WriteAllBytes(Path.Combine(Out, "design_match.png"), tex.EncodeToPNG());
+            Object.Destroy(tex);
+            cam.targetTexture = null;
+            cam.ResetAspect();
+            rt.Release();
+            game.Frame();
         }
 
         /// <summary>Every level a few moves in, for a look review (contact sheet: unity/captures/all_NN.png).</summary>
@@ -234,6 +346,21 @@ namespace SnackJam.Tests
         }
 
         /// <summary>Renders the 3D view and the HUD panel into textures at phone size and saves them composited.</summary>
+        [UnityTest]
+        public IEnumerator BuysACoinPackFromTheFakeStore()
+        {
+            AudioListener.volume = 0;
+            SceneManager.LoadScene("Main");
+            yield return null;
+            for (var t = 0f; !Store.Ready && t < 10; t += Time.unscaledDeltaTime) yield return null;
+            Assert.IsTrue(Store.Ready, "the editor's fake store should connect and list the packs");
+            var before = Wallet.Coins;
+            Assert.IsTrue(Store.Buy(Store.Coins500));
+            for (var t = 0f; Wallet.Coins == before && t < 10; t += Time.unscaledDeltaTime) yield return null;
+            Assert.AreEqual(before + 500, Wallet.Coins);
+            PlayerPrefs.SetInt(Wallet.CoinsKey, before);
+        }
+
         static IEnumerator Capture(SnackJamGame game, string name)
         {
             const int w = 1080, h = 2340;

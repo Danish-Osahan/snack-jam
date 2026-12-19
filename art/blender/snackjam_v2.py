@@ -913,6 +913,12 @@ def truck3(color, cells=1, name=None):
     return root
 
 
+def side_plates(root, mat, y, z, x, w=0.24, h=0.2, t=0.05):
+    """A flat plate on each side for the Garage decal (Unity BoardView.Decal puts the decal on its outer face, x + t/2)."""
+    for sx in (-1, 1):
+        box("DecalPlate", (t, w, h), (sx * x, y, z), mat, root, bevel=0.02, seg=3)
+
+
 def truck4(color, cells=1, name=None):
     """Food truck v4: one clean, chunky toy food truck for every dish; its colour and the dish on its roof tell them
     apart. Sized to fill its parking bay so a full lot reads as a packed puzzle. Cab with windshield and headlights
@@ -948,8 +954,7 @@ def truck4(color, cells=1, name=None):
     cab = 0.34
     box("Cab", (W, cab, 0.3), (0, front + cab / 2, 0.5), body, root, bevel=0.12, seg=5)
     box("Windshield", (W - 0.16, 0.04, 0.13), (0, front - 0.003, 0.55), glass, root, bevel=0.03)
-    for sx in (-1, 1):
-        box("SideWindow", (0.03, 0.16, 0.12), (sx * (W / 2 + 0.002), front + 0.17, 0.55), glass, root, bevel=0.02)
+    side_plates(root, material(f"DecalPlate_{color}", rgba(c, 0.45), rough=0.4), front + 0.17, 0.5, W / 2, w=0.26, h=0.22)  # cab doors carry the decal
 
     kf = front + cab - 0.02
     kl = back - kf
@@ -1484,6 +1489,34 @@ def dish_icons():
         A.render(os.path.join(RENDERS, f"dish_{c}.png"), 256, 256)
 
 
+UNITY_UI = os.path.join(os.getcwd(), "unity", "SnackJam", "Assets", "_Project", "Resources", "UI")
+
+
+def ui_art():
+    """Home and splash art: each v4 truck and each stall in three-quarter view, transparent, straight into Unity's UI folder."""
+    def aim(target, pitch, ortho, dist=10):
+        p = math.radians(pitch)  # from vertical; camera looks along +Y and down
+        A.camera((target[0], target[1] - dist * math.sin(p), target[2] + dist * math.cos(p)), (p, 0, 0), ortho=ortho)
+
+    yaw = math.radians(-38)
+    for c, cells in [(c, 1) for c in COLORS] + [("blue", 2)]:
+        A.clear()
+        A.stage()
+        bpy.context.scene.render.film_transparent = True
+        t = truck4(c, cells)
+        t.rotation_euler = (0, 0, yaw)
+        half = 0.5 * (cells - 1)  # the truck runs back (+Y) from its front cell
+        aim((-half * math.sin(yaw), half * math.cos(yaw), 0.5), 62, 1.85 + 0.85 * (cells - 1))
+        A.render(os.path.join(UNITY_UI, f"art_truck_{c}{'_long' if cells > 1 else ''}.png"), 360 + 150 * (cells - 1), 320)
+    for c in ("red", "green", "blue", "purple"):
+        A.clear()
+        A.stage()
+        bpy.context.scene.render.film_transparent = True
+        stall(0, 0, c, 0xFFE0A3)
+        aim((0, 0, 0.68), 62, 1.75)
+        A.render(os.path.join(UNITY_UI, f"art_stall_{c}.png"), 300, 300)
+
+
 # ---------- Unity export ----------
 
 UNITY_MODELS = os.path.join(os.getcwd(), "unity", "SnackJam", "Assets", "_Project", "Resources", "Models")
@@ -1677,5 +1710,7 @@ if __name__ == "__main__":
         unity_models()
     if "icons" in only:
         dish_icons()
+    if "uiart" in only:
+        ui_art()
     if not only or "kitchen" in only:
         kitchen_preview()

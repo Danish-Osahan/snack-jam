@@ -8,10 +8,8 @@ namespace SnackJam.Game
     /// <summary>The customer queue under the lot: 3D people in a line, front customer on the left. View only; the HUD draws their order bubbles.</summary>
     public sealed class CrowdQueue
     {
-        const float Step = 0.95f;
-        public const int Visible = 5;
-        /// <summary>Width of the visible line at scale 1: centre to centre plus a body.</summary>
-        public const float Span = (Visible - 1) * Step + 0.5f;
+        const float Step = 0.67f;
+        public const int Visible = 4;
 
         public sealed class Person
         {
@@ -36,7 +34,7 @@ namespace SnackJam.Game
         const float StepOut = -1.0f; // served customers step a body clear of the line (and its podiums) toward the camera before walking off
 
         /// <summary>Height of the podiums the servable customers stand on.</summary>
-        const float Podium = 0.08f;
+        const float Podium = 0f;
 
         public CrowdQueue(MonoBehaviour host, Transform parent, float z, string outfit, int window, int climate)
         {
@@ -45,19 +43,41 @@ namespace SnackJam.Game
             this.outfit = outfit;
             this.host = host;
             this.z = z;
-            x0 = -(Visible - 1) * Step / 2;
-            // The crowd root sits on the queue line so it can be scaled (SetScale) without moving off it.
+            x0 = -1.8f; // world2.py: line from x -1.8, booth at -2.55, tables at 1.35 and 2.45
             root = new GameObject("Crowd").transform;
             root.SetParent(parent, false);
             root.localPosition = new Vector3(0, 0, z);
-            // The customers the trucks can serve stand on little podiums: a soft gold halo, a candy-pink side,
-            // a gold rim and a white top. The rest of the line waits on the world's own ground.
-            for (var i = 0; i < window; i++)
+            // world2.py: a pickup booth at the head of the line, a brass stanchion rope behind it, cocoa tables with
+            // served customers eating past its end. No mats: the HUD's bright bubbles mark who can be served.
+            var booth = BoardView.Spawn(outfit == "_snow" ? "booth_snow" : "booth", root).transform;
+            booth.localPosition = new Vector3(-2.55f, 0, 0.2f);
+            booth.localRotation = Quaternion.Euler(0, 180, 0);
+            var brass = new Color32(0xD9, 0xA4, 0x41, 255);
+            var rope = new Color32(0xEF, 0x47, 0x6F, 255);
+            for (var i = 0; i < 4; i++)
             {
-                Disc(Slot(i), 0.9f, new Color32(0xFF, 0xC8, 0x5A, 255), 0.004f, climate == 3 ? 1.2f : 0.5f);
-                Disc(Slot(i), 0.76f, new Color32(0xFF, 0x7A, 0xA2, 255), Podium);
-                Disc(Slot(i) + new Vector3(0, Podium, 0), 0.72f, new Color32(0xFF, 0xC8, 0x5A, 255), 0.006f);
-                Disc(Slot(i) + new Vector3(0, Podium + 0.004f, 0), 0.62f, new Color32(0xFF, 0xFF, 0xFF, 255), 0.006f);
+                var x = -2.05f + i * 0.85f;
+                Bit(PrimitiveType.Cylinder, new Vector3(x, 0.25f, 0.62f), new Vector3(0.07f, 0.25f, 0.07f), brass, 0.6f);
+                Bit(PrimitiveType.Sphere, new Vector3(x, 0.52f, 0.62f), Vector3.one * 0.11f, brass, 0.6f);
+                Bit(PrimitiveType.Cylinder, new Vector3(x, 0.02f, 0.62f), new Vector3(0.22f, 0.02f, 0.22f), brass, 0.6f);
+                if (i < 3) Bit(PrimitiveType.Cube, new Vector3(x + 0.425f, 0.43f, 0.62f), new Vector3(0.75f, 0.04f, 0.04f), rope, 0.4f);
+            }
+            foreach (var (tx, tz) in new[] { (1.35f, 0.3f), (2.45f, -0.25f) })
+                BoardView.Spawn("cocoa_table", root).transform.localPosition = new Vector3(tx, 0, tz);
+            var seats = new[] { (1.75f, 0.1f, -25f, true), (2.05f, -0.55f, 20f, false), (2.9f, -0.05f, 35f, true) };
+            for (var i = 0; i < seats.Length; i++)
+            {
+                var (sx, sz, turn, eats) = seats[i];
+                var h = new GameObject("Eater").transform;
+                h.SetParent(root, false);
+                h.localPosition = new Vector3(sx, 0, sz);
+                var b = BoardView.Spawn($"person_{(i * 2 + 1) % 6}{outfit}", h).transform;
+                b.localScale = Vector3.one * 1.2f;
+                var al = b.gameObject.AddComponent<Alive>();
+                al.Turn = turn;
+                al.Arms = true;
+                al.Climate = climate;
+                if (eats) al.Eat(BoardView.DishModel(i == 0 ? Dish.Yellow : Dish.Red, h, true));
             }
         }
 
@@ -88,25 +108,21 @@ namespace SnackJam.Game
             }
         }
 
-        void Disc(Vector3 at, float d, Color32 c, float h = 0.004f, float glow = 0)
+        void Bit(PrimitiveType type, Vector3 at, Vector3 size, Color32 c, float smooth)
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            var go = GameObject.CreatePrimitive(type);
             BoardView.Kill(go.GetComponent<Collider>());
             go.transform.SetParent(root, false);
-            go.transform.localPosition = at + new Vector3(0, h / 2 - 0.002f, 0);
-            go.transform.localScale = new Vector3(d, h / 2, d);
-            BoardView.Paint(go, c, 0.3f, glow);
+            go.transform.localPosition = at;
+            go.transform.localScale = size;
+            BoardView.Paint(go, c, smooth);
         }
 
         Vector3 Slot(int i) => new(x0 + i * Step, 0, 0);
 
-        /// <summary>Same on-screen size on every level: the camera backs off on big boards, so the queue grows to match.</summary>
-        public void SetScale(float k) => root.localScale = Vector3.one * k;
 
-        /// <summary>World point at the front edge of the serving-window mat, for its sign.</summary>
-        public Vector3 WindowSign => root.TransformPoint(new Vector3((Slot(0).x + Slot(Mathf.Max(1, window) - 1).x) / 2, 0, -0.5f));
 
-        float SizeAt(float size, int slot) => window > 0 && slot >= window ? size * 0.86f : size;
+        float SizeAt(float size, int slot) => size; // render: everyone in line the same size
 
         public void Reset(CrowdState s)
         {
@@ -124,14 +140,14 @@ namespace SnackJam.Game
             var body = BoardView.Spawn(vip ? "person_vip" : $"person_{k % 6}{outfit}", r).transform;
             var tall = false;
             foreach (var rr in body.GetComponentsInChildren<Renderer>()) tall |= rr.bounds.max.y - r.position.y > 0.7f;
-            var size = tall || vip ? 1.05f : 0.84f; // adults about a truck cab tall, kids smaller
+            var size = tall || vip ? 1.2f : 0.96f; // render: people at 1.2
             body.localScale = Vector3.one * SizeAt(size, slot);
             // VIPs are marked by their gold bubble, x3 tag, star and outfit; the model's baked ground glow would read as a podium.
             if (vip) HidePart(body, "VipGlow");
             r.gameObject.AddComponent<Walker>().Target = Slot(slot);
             var alive = body.gameObject.AddComponent<Alive>();
             alive.Floor = Floor;
-            alive.Turn = k * 37 % 30 - 15; // face the camera, a little turned
+            alive.Turn = Mathf.Max(30, 75 - 20 * slot); // render: the head of the line faces the booth, the rest turn less
             alive.Excited = slot == 0;
             alive.Arms = !vip;
             alive.Climate = climate;
@@ -217,7 +233,7 @@ namespace SnackJam.Game
             Feel.Play("munch", Random.Range(0.95f, 1.1f), 0.6f);
             // Walk off with their food, taking bites, a few hearts popping up.
             al?.Eat(BoardView.DishModel(p.Order, p.Root, true));
-            w.Target = new Vector3(x0 - 6, 0, StepOut);
+            w.Target = new Vector3(-x0 + 6, 0, StepOut); // off past the cocoa table
             w.Speed = 1.1f;
             w.DieOnArrive = true;
             for (var h = 0; h < 3 && p.Root != null && hud != null && match; h++)

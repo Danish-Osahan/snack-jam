@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using SnackJam.Rules;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -18,12 +19,12 @@ namespace SnackJam.Game
         int tipLevel = -1;
         float tipAt;
         readonly Label level, served, tips, crate, combo, title, sub, tip;
-        readonly VisualElement winView, loseView, winCard, loseCard, crateFill, stuck;
+        readonly VisualElement winView, loseView, winCard, loseCard, crateFill;
         readonly Label statTips, statServed, statRush, crateText, nextSub, loseSub, loseTip;
         readonly List<VisualElement> confetti = new();
         float overAt = -1;
         int bestRush;
-        Label ghost, sign;
+        Label ghost;
         VisualElement hand, ripple;
         readonly List<Label> trayNums = new();
         readonly VisualElement fill;
@@ -38,7 +39,7 @@ namespace SnackJam.Game
         readonly List<(Label label, Vector3 at, float born)> floats = new();
         float comboUntil;
 
-        public Action OnUndo, OnHint, OnBay, OnRetry, OnCta;
+        public Action OnUndo, OnHint, OnBay, OnRetry, OnCta, OnDouble;
 
         public GameHud(GameObject host)
         {
@@ -92,11 +93,11 @@ namespace SnackJam.Game
             combo = Text(root, "", "combo");
             combo.pickingMode = PickingMode.Ignore;
 
-            // Win and lose screens (canvas Win / Lose): both live in one full-screen shade, shown when the level ends.
+            // Win and lose screens (canvas GWin / GLose), at the artboards' coordinates, in one full-screen shade.
             shade = Add(root, "shade");
-            winView = Add(shade, "endview");
-            foreach (var (x, y, rot, col) in new[] { (30, 40, 20, "#FFB703"), (90, 110, -30, "#EF476F"), (300, 60, 40, "#3FAE5A"),
-                         (350, 150, -15, "#3A86FF"), (210, 24, 60, "#9B5DE5"), (150, 200, -50, "#FFB703"), (40, 230, 10, "#3FAE5A"), (330, 250, 35, "#EF476F") })
+            winView = Add(shade, "frame");
+            foreach (var (x, y, rot, col) in new[] { (30, 60, 20, "#EF476F"), (90, 20, -30, "#FFC93C"), (300, 40, 40, "#3FAE5A"),
+                         (350, 150, -15, "#3A86FF"), (210, 24, 60, "#9B5DE5"), (150, 200, -50, "#FFC93C"), (40, 230, 10, "#3FAE5A"), (330, 250, 35, "#EF476F") })
             {
                 var bit = Add(winView, "confetti");
                 bit.style.left = x;
@@ -106,80 +107,154 @@ namespace SnackJam.Game
                 bit.style.backgroundColor = cc;
                 confetti.Add(bit);
             }
-            title = Text(winView, "Order up!", "wintitle");
-            sub = Text(winView, "", "winsub bold");
-            winCard = Add(winView, "chunk endcard");
-            var stats = Add(winCard, "row stats");
-            statTips = Stat(stats, "TIPS");
-            statServed = Stat(stats, "SERVED");
-            statRush = Stat(stats, "BEST RUSH");
-            var crateBox = Add(winCard, "cratebox");
-            var crateRow = Add(crateBox, "row cratehead");
-            Icon(crateRow, "crate", "crateicon");
-            crateText = Text(crateRow, "", "cratetext bold");
-            crateFill = Add(Add(crateBox, "cratetrack"), "cratefill");
-            var next = Add(winCard, "chunk nextbtn");
-            Text(next, "Next level", "nextmain");
-            nextSub = Text(next, "", "nextsub bold");
-            next.RegisterCallback<ClickEvent>(_ => OnCta?.Invoke());
-            var replay = Text(winCard, "Replay level", "chunk endbtn bold");
-            replay.RegisterCallback<ClickEvent>(_ => OnRetry?.Invoke());
+            var wh = Add(winView, "winhead");
+            sub = Text(wh, "", "lbl winkicker");
+            title = Text(wh, "Order up!", "title wintitle");
+            dishRow = Add(winView, "row dishrow");
+            winCard = Add(winView, "card wincard");
+            var stats = Add(winCard, "row");
+            statTips = Stat(stats, "COINS", "");
+            Add(stats, "spacer");
+            statServed = Stat(stats, "ORDERS SERVED", "right");
+            var chips = Add(winCard, "row chips");
+            var ch1 = Add(chips, "row chip2");
+            Text(ch1, "Happy crowd", "chipkey");
+            statMood = Text(ch1, "", "chipval");
+            var ch2 = Add(chips, "row chip2");
+            Text(ch2, "Best combo", "chipkey");
+            statRush = Text(ch2, "", "chipval");
+            var crateBox = Add(winCard, "row cratebox");
+            Icon(Add(crateBox, "cratesq"), "gift", "crateicon");
+            var cc2 = Add(crateBox, "grow");
+            Text(cc2, "Mystery crate", "cratetext");
+            crateFill = Add(Add(cc2, "cratetrack"), "cratefill");
+            crateText = Text(crateBox, "", "cratecount");
+            crateBox.RegisterCallback<ClickEvent>(_ => { if (Rewards.Crates > 0) Menus.ShowCrate(Menus.Hide); });
+            doubleBtn = Add(winView, "row adbtn");
+            Icon(doubleBtn, "ad", "adicon");
+            Text(doubleBtn, "Double to", "adtext");
+            Add(doubleBtn, "adcoin").style.backgroundImage = Resources.Load<Texture2D>("UI/icon_coins");
+            doubleText = Text(doubleBtn, "", "adtext");
+            Text(doubleBtn, "· watch an ad", "adnote");
+            doubleBtn.RegisterCallback<ClickEvent>(_ => OnDouble?.Invoke());
+            var wf = Add(winView, "winfoot");
+            nextSub = Text(wf, "", "bigbtn");
+            nextSub.RegisterCallback<ClickEvent>(_ => OnCta?.Invoke());
+            Text(wf, "Back to Home", "endlink").RegisterCallback<ClickEvent>(_ => Menus.ShowHome());
 
-            loseView = Add(shade, "endview lose");
-            loseCard = Add(loseView, "chunk endcard losecard");
-            Text(loseCard, "So close!", "losetitle");
-            loseSub = Text(loseCard, "", "losesub bold");
-            stuck = Add(loseCard, "row stuck");
-            var tipBox = Add(loseCard, "row tipbox");
-            Icon(tipBox, "hint", "tipicon");
-            loseTip = Text(tipBox, "", "tiptext bold");
-            var undo = Add(loseCard, "chunk undobtn");
-            Icon(undo, "undo", "undoicon");
-            Text(undo, "Undo last move", "undotext");
-            undo.RegisterCallback<ClickEvent>(_ => OnCta?.Invoke());
-            var retry = Text(loseCard, "Retry level", "chunk endbtn bold");
+            loseView = Add(shade, "frame");
+            var lh = Add(loseView, "losehead");
+            Text(lh, "Lot jammed!", "title losetitle");
+            loseSub = Text(lh, "", "losesub");
+            loseCard = Add(loseView, "card losecard");
+            var lrow = Add(loseCard, "row");
+            Icon(Add(lrow, "tint blue big"), "undo2", "tinticon");
+            var lt = Add(lrow, "grow");
+            Text(lt, "Take back one move", "cardname big");
+            loseTip = Text(lt, "", "cardsub");
+            Text(loseCard, "Undo · free", "bigbtn").RegisterCallback<ClickEvent>(_ => OnCta?.Invoke());
+            Text(loseCard, "Undo never costs coins", "losefoot");
+            var lb2 = Add(loseView, "row endbtns");
+            var retry = Add(lb2, "row softbtn");
+            Icon(retry, "retry2", "softicon");
+            Text(retry, "Try again", "softtext");
             retry.RegisterCallback<ClickEvent>(_ => OnRetry?.Invoke());
-            Text(loseCard, "No ads here. No lives lost.", "losefoot bold");
+            var lhome = Add(lb2, "row softbtn");
+            Icon(lhome, "home2", "softicon");
+            Text(lhome, "Home", "softtext");
+            lhome.RegisterCallback<ClickEvent>(_ => Menus.ShowHome());
             shade.style.display = DisplayStyle.None;
 
-            // Pause sheet: the game stops underneath (timeScale 0).
-            paused = Add(root, "shade");
-            var pc = Add(paused, "chunk card");
-            Text(pc, "Paused", "title bold");
-            var resume = Text(pc, "Resume", "chunk cta bold");
-            resume.RegisterCallback<ClickEvent>(_ => Pause(false));
-            var restart = Text(pc, "Restart level", "chunk cta alt bold");
+            // Pause sheet (canvas GPause): the game stops underneath (timeScale 0).
+            paused = Add(root, "shade veil");
+            pauseFrame = Add(paused, "frame");
+            var pc = Add(pauseFrame, "card pausecard");
+            pauseLevel = Text(pc, "", "lbl center");
+            Text(pc, "Paused", "pausetitle");
+            var toggles = Add(pc, "toggles2");
+            Menus.Setting(toggles, "Sound", () => Feel.SoundOn, v => Feel.SoundOn = v);
+            Menus.Setting(toggles, "Music", () => Feel.MusicOn, v => Feel.MusicOn = v);
+            Text(pc, "Resume", "bigbtn").RegisterCallback<ClickEvent>(_ => Pause(false));
+            var pb = Add(pc, "row endbtns2");
+            var restart = Add(pb, "row softbtn grey");
+            Icon(restart, "retry2", "softicon");
+            Text(restart, "Restart", "softtext");
             restart.RegisterCallback<ClickEvent>(_ => { Pause(false); OnRetry?.Invoke(); });
-            var homeBtn = Text(pc, "Home", "chunk cta alt bold");
+            var homeBtn = Add(pb, "row softbtn grey");
+            Icon(homeBtn, "home2", "softicon");
+            Text(homeBtn, "Home", "softtext");
             homeBtn.RegisterCallback<ClickEvent>(_ => { Pause(false); Menus.ShowHome(); });
-            var toggles = Add(pc, "row toggles");
-            soundBtn = Text(toggles, "", "chunk toggle bold");
-            soundBtn.RegisterCallback<ClickEvent>(_ => { Feel.SoundOn = !Feel.SoundOn; Toggles(); });
-            musicBtn = Text(toggles, "", "chunk toggle bold");
-            musicBtn.RegisterCallback<ClickEvent>(_ => { Feel.MusicOn = !Feel.MusicOn; Toggles(); });
             paused.style.display = DisplayStyle.None;
+
+            buying = Add(root, "shade veil");
+            var bfr = Add(buying, "frame");
+            buyCard = Add(bfr, "card pausecard");
+            buying.style.display = DisplayStyle.None;
 
             Menus = new Menus(root, host.GetComponent<SnackJamGame>());
         }
 
         public readonly Menus Menus;
 
-        readonly VisualElement paused;
-        readonly Label soundBtn, musicBtn;
+        readonly VisualElement paused, dishRow, pauseFrame, buying, buyCard, doubleBtn;
+        readonly Label doubleText;
 
-        void Pause(bool on)
+        /// <summary>The level's one booster from an ad (Master Plan §6.2); the game clears it on every load.</summary>
+        public bool AdBoosterUsed;
+        readonly Label pauseLevel, statMood;
+
+        /// <summary>How many you own, or a + when you have none (a tap then offers one for coins).</summary>
+        static void Badge(Label b, int owned)
+        {
+            b.text = owned > 0 ? $"{owned}" : "+";
+            b.EnableInClassList("buy", owned == 0);
+        }
+
+        /// <summary>The buy sheet: one booster for coins, right in the level, then it is used straight away.</summary>
+        public void OfferBuy(Wallet.Item item, Action then)
+        {
+            var tray = item == Wallet.Item.Tray;
+            var price = Wallet.Price(item);
+            var can = Wallet.Coins >= price;
+            buyCard.Clear();
+            var tint = Add(Add(buyCard, "row centered"), tray ? "tint green big" : "tint purple big");
+            Icon(tint, tray ? "bay2" : "hint2", "tinticon");
+            Text(buyCard, tray ? "Extra tray" : "Hint", "pausetitle");
+            Text(buyCard, tray ? "You have none left. Open one more tray for this level?" : "You have none left. Show the best truck to tap?", "buysub");
+            var b = Text(buyCard, can ? $"Buy · {price}" : $"Need {price - Wallet.Coins} more coins", can ? "bigbtn" : "bigbtn off");
+            if (can) b.RegisterCallback<ClickEvent>(_ => { if (Wallet.Buy(item)) { Feel.Play("coin"); Buy(false); then(); } });
+            if (!AdBoosterUsed && Ads.RewardedReady)
+            {
+                var w = Add(buyCard, "row adbtn grey");
+                Icon(w, "ad", "adicon");
+                Text(w, "Watch an ad for one", "adtext");
+                w.RegisterCallback<ClickEvent>(_ => Ads.ShowRewarded(tray ? "extra_tray" : "hint", ok =>
+                {
+                    Buy(false);
+                    if (!ok) return;
+                    AdBoosterUsed = true;
+                    Wallet.Give(item);
+                    then();
+                }));
+            }
+            Text(buyCard, (can ? $"You have {Wallet.Coins:N0} coins" : "Win levels to earn coins") + (AdBoosterUsed ? "" : $" · one ad {(tray ? "tray" : "hint")} per level"), "losefoot");
+            var no = Add(buyCard, "row softbtn grey nowbtn");
+            Text(no, "Not now", "softtext");
+            no.RegisterCallback<ClickEvent>(_ => Buy(false));
+            Buy(true);
+        }
+
+        public void Buy(bool on)
+        {
+            Time.timeScale = on ? 0 : 1;
+            buying.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
+        public void Pause(bool on)
         {
             Time.timeScale = on ? 0 : 1;
             paused.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
-            Toggles();
-        }
-
-        void Toggles()
-        {
-            soundBtn.text = Feel.SoundOn ? "Sound: on" : "Sound: off";
-            musicBtn.text = Feel.MusicOn ? "Music: on" : "Music: off";
-            soundBtn.EnableInClassList("off", !Feel.SoundOn);
-            musicBtn.EnableInClassList("off", !Feel.MusicOn);
+            pauseLevel.text = $"LEVEL {Menus.LevelId}";
         }
 
         /// <summary>True when a screen point (pixels, origin bottom-left) is on a HUD control, so taps there skip the board.</summary>
@@ -190,7 +265,7 @@ namespace SnackJam.Game
             return root.panel.Pick(p) != null;
         }
 
-        public void Refresh(SnackJamGame g, Camera cam, BoardView board, CrowdQueue crowd, int hintsLeft)
+        public void Refresh(SnackJamGame g, Camera cam, BoardView board, CrowdQueue crowd)
         {
             SafeArea();
             var menu = Menus.Open; // the game HUD hides behind Home and Journey
@@ -227,10 +302,9 @@ namespace SnackJam.Game
             FlyCoins();
             tips.text = $"{g.Crowd.Tips - pendingTips}"; // the counter ticks up as each coin lands
             crate.text = $"{g.CrateProgress}/3";
-            hintBadge.text = $"{hintsLeft}";
-            hintTool.EnableInClassList("off", hintsLeft == 0);
-            bayBadge.text = c.ExtraBayAvailable ? "1" : "0";
-            bayTool.EnableInClassList("off", !c.ExtraBayAvailable);
+            Badge(hintBadge, Wallet.Owned(Wallet.Item.Hint));
+            Badge(bayBadge, Wallet.Owned(Wallet.Item.Tray));
+            bayTool.EnableInClassList("off", !c.ExtraBayAvailable); // once per level
 
             // Order bubbles: one above every head, pointing down at it; the front customer's is bigger with NEXT.
             var people = crowd.People;
@@ -277,7 +351,7 @@ namespace SnackJam.Game
                 l.style.left = at.x;
                 l.style.top = at.y;
             }
-            // Layout v3: a number on each tray, a + on the Extra Bay slot, and the serving-window sign at the queue.
+            // Layout v3: a number on each tray, and a + on the Extra Bay slot.
             while (trayNums.Count < board.Trays.Count) { var tn = Text(root, "", "traynum bold"); tn.pickingMode = PickingMode.Ignore; tn.PlaceBehind(shade); trayNums.Add(tn); }
             for (var i = 0; i < trayNums.Count; i++)
             {
@@ -286,27 +360,18 @@ namespace SnackJam.Game
                 trayNums[i].style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
                 if (!on) continue;
                 trayNums[i].text = $"{i + 1}";
-                var at = ToPanel(cam, board.Root.TransformPoint(board.TrayPos(i, board.TraySlots) + new Vector3(0, 0, 0.62f)));
+                var at = ToPanel(cam, board.Root.TransformPoint(board.TrayPos(i, board.TraySlots) + new Vector3(0, 0.155f, 0.1f))); // on the pad's white disc
                 trayNums[i].style.left = at.x;
                 trayNums[i].style.top = at.y;
             }
-            if (ghost == null) { ghost = Text(root, "+", "ghostplus bold"); ghost.pickingMode = PickingMode.Ignore; ghost.PlaceBehind(shade); }
+            if (ghost == null) { ghost = Text(root, "+1", "ghostplus bold"); ghost.pickingMode = PickingMode.Ignore; ghost.PlaceBehind(shade); }
             ghost.style.display = board.ExtraSlot != null && c.ExtraBayAvailable ? DisplayStyle.Flex : DisplayStyle.None;
             if (board.ExtraSlot != null)
             {
-                var at = ToPanel(cam, board.ExtraSlot.position);
+                var at = ToPanel(cam, board.ExtraSlot.TransformPoint(new Vector3(0, 0.65f, -0.68f))); // on the padlock
                 ghost.style.left = at.x;
                 ghost.style.top = at.y;
             }
-            if (sign == null) { sign = Text(root, "SERVING NOW", "servesign bold"); sign.pickingMode = PickingMode.Ignore; sign.PlaceBehind(shade); }
-            sign.style.display = c.Level.Window > 0 && c.Phase == Phase.Playing ? DisplayStyle.Flex : DisplayStyle.None;
-            if (c.Level.Window > 0)
-            {
-                var at = ToPanel(cam, crowd.WindowSign);
-                sign.style.left = at.x;
-                sign.style.top = at.y;
-            }
-
             // Tutorial hand (first levels): taps at the truck the hint would play next, with a ripple under the finger.
             if (hand == null)
             {
@@ -382,7 +447,7 @@ namespace SnackJam.Game
                 if (more <= 0) continue;
                 nexts[j].Q(className: "dish").style.display = DisplayStyle.None;
                 nexts[j].Q<Label>(className: "count").text = $"+{more}";
-                var at = ToPanel(cam, board.Stands[j].TransformPoint(new Vector3(0.44f, 0.3f, 0.95f)));
+                var at = ToPanel(cam, board.Stands[j].TransformPoint(new Vector3(0.44f, 1.25f, -0.45f)));
                 nexts[j].style.left = at.x;
                 nexts[j].style.top = at.y;
             }
@@ -447,6 +512,9 @@ namespace SnackJam.Game
             bestRush = Mathf.Max(bestRush, g.Crowd.Streak);
             var over = c.Phase != Phase.Playing && !g.Busy;
             shade.style.display = over ? DisplayStyle.Flex : DisplayStyle.None;
+            var covered = over || paused.style.display == DisplayStyle.Flex || buying.style.display == DisplayStyle.Flex; // the design shows only the board under these
+            top.style.visibility = tools.style.visibility = tip.style.visibility = covered ? Visibility.Hidden : Visibility.Visible;
+            winView.style.top = loseView.style.top = pauseFrame.style.top = buyCard.parent.style.top = Menus.Shift;
             if (!over) overAt = -1;
             else
             {
@@ -468,41 +536,38 @@ namespace SnackJam.Game
                 }
                 if (won)
                 {
-                    sub.text = c.Trucks.Count == 1 ? "Truck served. The crowd loved it." : $"All {c.Trucks.Count} trucks served. The crowd loved it.";
-                    statTips.text = $"+{g.Crowd.Tips}";
+                    shade.style.backgroundImage = Resources.Load<Texture2D>($"UI/sky_{Menus.Worlds[Menus.World].Key}");
+                    shade.EnableInClassList("dark", Menus.World == World.Night);
+                    sub.text = $"LEVEL {g.LevelId} CLEARED";
+                    statTips.text = $"+{(g.Doubled ? 2 : 1) * g.Crowd.Tips}";
+                    doubleBtn.style.display = !g.Doubled && g.Crowd.Tips > 0 && Ads.RewardedReady ? DisplayStyle.Flex : DisplayStyle.None;
+                    doubleText.text = $"{2 * g.Crowd.Tips}";
                     statServed.text = $"{c.Trucks.Count}";
-                    statRush.text = bestRush >= 2 ? $"x{bestRush}" : "-";
+                    statRush.text = bestRush >= 2 ? $"×{bestRush}" : "–";
+                    statMood.text = $"{g.Crowd.Mood}/{Rules.Crowd.MaxMood}";
                     var crates = g.CrateProgress; // after this win: 0 means the crate just filled
-                    crateText.text = crates == 0 ? "Mystery crate filled!" : $"Mystery crate  {crates}/3 · opens in {3 - crates} more";
-                    crateFill.style.width = Length.Percent(crates == 0 ? 100 : 100f * crates / 3);
-                    nextSub.text = g.HasNextLevel ? $"Level {g.LevelId + 1}" : "Last level · play again";
+                    crateText.text = Rewards.Crates > 0 ? "Open!" : $"{crates}/3";
+                    crateFill.style.width = Length.Percent(Rewards.Crates > 0 ? 100 : 100f * crates / 3);
+                    nextSub.text = g.HasNextLevel ? $"Next: Level {g.LevelId + 1}" : "Play again";
+                    if (dishRow.childCount == 0) // the dishes this level served, one of each, up to three
+                        foreach (var name in c.Trucks.Select(t => t.Color.Name()).Distinct().Take(3))
+                            Add(Add(dishRow, "dishtile"), "dishimg").style.backgroundImage = Resources.Load<Texture2D>($"UI/dish_{name}");
                 }
                 else
                 {
+                    shade.style.backgroundImage = StyleKeyword.None;
+                    shade.RemoveFromClassList("dark");
                     var clogged = false;
-                    var left = 0;
                     foreach (var t in c.Trucks)
                     {
                         clogged |= t.BayIndex != null && t.Filled >= t.Capacity;
-                        if (!t.Departed) left++;
                     }
-                    loseSub.text = (clogged ? "The trays filled up." : "No truck can reach a tray.") + (left == 1 ? " Only 1 truck left." : $" {left} trucks left.");
-                    loseTip.text = clogged
-                        ? "Tip: a parked truck waits for its customer. Serve the front of the line first" + (c.ExtraBayAvailable ? ", or use +Tray." : ".")
-                        : "Tip: undo and clear a lane before you park more trucks.";
-                    // The dishes of the trucks still waiting, up to four.
-                    if (stuck.childCount == 0)
-                    {
-                        foreach (var t in c.Trucks)
-                        {
-                            if (t.Departed || stuck.childCount == 4) continue;
-                            var d = Add(stuck, "stuckdish");
-                            d.style.backgroundImage = Resources.Load<Texture2D>($"UI/dish_{t.Color.Name()}");
-                        }
-                    }
+                    var trays = c.Level.Bays + (c.ExtraBayAvailable ? 0 : 1);
+                    loseSub.text = clogged ? $"All {trays} trays are full and no truck can move." : "No truck can reach a tray.";
+                    loseTip.text = clogged ? "Then serve the front of the line first" : "Then clear a lane before you park more";
                 }
             }
-            if (!over) stuck.Clear();
+            if (!over) dishRow.Clear();
         }
 
         /// <summary>Keep the bars clear of the notch / Dynamic Island and the home indicator.</summary>
@@ -642,10 +707,10 @@ namespace SnackJam.Game
             return b;
         }
 
-        static Label Stat(VisualElement parent, string key)
+        static Label Stat(VisualElement parent, string key, string cls)
         {
-            var box = Add(parent, "stat");
-            Text(box, key, "statkey bold");
+            var box = Add(parent, $"stat {cls}");
+            Text(box, key, "lbl");
             return Text(box, "", "statval");
         }
 

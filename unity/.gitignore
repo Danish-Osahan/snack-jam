@@ -22,3 +22,6 @@ play.log
 build.log
 xcode.log
 /Builds/
+dm.log
+dm-results.xml
+*.log
