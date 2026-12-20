@@ -31,6 +31,7 @@ namespace SnackJam.Rules
                 if (t.Capacity < 1) throw new ArgumentException($"trucks[{i}].capacity must be >= 1");
                 if (t.Length < 1 || t.Length > 3) throw new ArgumentException($"trucks[{i}].length must be 1 to 3");
                 if (t.Frozen < 0) throw new ArgumentException($"trucks[{i}].frozen must be >= 0");
+                if (t.LockedBy < 0 || t.LockedBy > l.Trucks.Count || t.LockedBy == i + 1) throw new ArgumentException($"trucks[{i}].lockedBy must name another truck");
                 foreach (var c in ParkingGrid.Cells(t.X, t.Y, t.Facing, t.Length))
                 {
                     if (!Inside(c.x, c.y)) throw new ArgumentException($"trucks[{i}] outside grid");

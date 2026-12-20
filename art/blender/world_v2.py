@@ -21,7 +21,7 @@ def text(body, loc, size, mat):
 cream, ink = material("Cream", rgba(0xFFF6E6), 0.5), material("Ink", rgba(0x2A1E3D), 0.4)
 wood = lambda: material("Wood", rgba(0x8C5A3C), 0.6)
 snow = lambda: material("SnowPile", rgba(0xFFFFFF), 0.7)
-ROOF = {"snow": 0xEF476F, "beach": 0x2BB3A8, "park": 0x3F8F4A, "night": 0x5B3F8C}
+ROOF = {"snow": 0xEF476F, "beach": 0x2BB3A8, "park": 0x3F8F4A, "night": 0x5B3F8C, "canyon": 0xC0623A}
 
 def kitchen(world):
     def b():
@@ -65,8 +65,41 @@ def table():
 if not only or "props" in only:
     for w in ROOF: kitchen(w)
     booth(True); booth(False); table()
-if not only or "vehicles" in only:
-    for kind, fn in (("snowcat", V["snowcat"]), ("surfvan", V["surfvan"]), ("tuktuk", V["tuktuk"])):
+if "canyon" in only:   # Red Canyon: its kitchen, a saguaro and a banded red rock for the corners and blocked cells
+    kitchen("canyon")
+    def cactus():
+        g_ = material("Cactus", rgba(0x4FA05A), 0.7)
+        cyl("Cactus", 0.16, 1.1, (0, 0, 0.55), g_); ball("Cactus", 0.16, (0, 0, 1.1), g_)
+        for side, h in ((-1, 0.5), (1, 0.68)):
+            o = cyl("Cactus", 0.09, 0.26, (side * 0.13, 0, h), g_); o.rotation_euler = (0, math.pi / 2, 0)
+            cyl("Cactus", 0.09, 0.32, (side * 0.26, 0, h + 0.16), g_); ball("Cactus", 0.09, (side * 0.26, 0, h + 0.32), g_)
+    export_fbx(gather("Cactus", cactus), "cactus")
+    def rock():
+        for k, (w, d, c) in enumerate(((0.9, 0.8, 0xC0623A), (0.78, 0.7, 0xD9804A), (0.64, 0.58, 0xB4532F))):
+            box("Mesa", (w, d, 0.24), (0, 0, 0.12 + 0.24 * k), material(f"Mesa{k}", rgba(c), 0.9), bevel=0.05)
+    export_fbx(gather("Rock", rock), "rock_red")
+    # Padlock and key for locked trucks. "Tint" parts are white here; Unity colours them per lock pair.
+    def padlock():
+        tint, steel, ink = material("Tint", rgba(0xFFFFFF), 0.35), material("Chrome", rgba(0xC9CED8), 0.25, metal=0.8), material("Ink", rgba(0x2A1E3D), 0.4)
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.17, minor_radius=0.05, location=(0, 0, 0.42), rotation=(math.pi / 2, 0, 0))
+        sh = bpy.context.active_object; sh.name = "Lock"; sh.data.materials.append(steel)
+        for sx in (-1, 1): cyl("Lock", 0.05, 0.16, (sx * 0.17, 0, 0.36), steel)
+        box("Lock", (0.56, 0.22, 0.44), (0, 0, 0.12), tint, bevel=0.1, seg=4)
+        box("Lock", (0.6, 0.24, 0.06), (0, 0, 0.3), steel, bevel=0.025)
+        cyl("Lock", 0.07, 0.03, (0, -0.11, 0.15), ink, rot=(math.pi / 2, 0, 0))
+        box("Lock", (0.05, 0.03, 0.12), (0, -0.115, 0.07), ink)
+    export_fbx(gather("Lock", padlock), "padlock")
+    def key():
+        tint, ink = material("Tint", rgba(0xFFFFFF), 0.35), material("Ink", rgba(0x2A1E3D), 0.4)
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.17, minor_radius=0.065, location=(-0.24, 0, 0), rotation=(math.pi / 2, 0, 0))
+        b = bpy.context.active_object; b.name = "Key"; b.data.materials.append(tint)
+        cyl("Key", 0.045, 0.5, (0.12, 0, 0), tint, rot=(0, math.pi / 2, 0))
+        for x, h in ((0.24, 0.13), (0.33, 0.09)): box("Key", (0.06, 0.07, h), (x, 0, -h / 2), tint, bevel=0.015)
+        ball("Key", 0.05, (0.38, 0, 0), tint)
+    export_fbx(gather("Key", key), "lockkey")
+if not only or "vehicles" in only or "jeep" in only:
+    for kind, fn in (("snowcat", V["snowcat"]), ("surfvan", V["surfvan"]), ("tuktuk", V["tuktuk"]), ("jeep", V["jeep"])):
+        if kind not in only and "vehicles" not in only and only: continue  # e.g. `-- jeep` exports only jeeps
         for c in COLORS:
             for cells, suf in ((1, ""), (2, "_long"), (3, "_xl")):
                 A.clear(); export_fbx(fn(c, cells), f"{kind}_{c}{suf}")

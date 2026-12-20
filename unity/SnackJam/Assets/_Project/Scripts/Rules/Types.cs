@@ -38,9 +38,11 @@ namespace SnackJam.Rules
         public int Frozen;
         /// <summary>Mystery truck: its dish is hidden until its road out is clear. Display only.</summary>
         public bool Hidden;
+        /// <summary>Canyon: padlocked until the truck carrying its key (1-based index into Trucks) has left the lot. 0 = free.</summary>
+        public int LockedBy;
     }
 
-    public enum World { Night, Beach, Snow, Park }
+    public enum World { Night, Beach, Snow, Park, Canyon }
 
     public sealed class LevelDef
     {
@@ -76,6 +78,7 @@ namespace SnackJam.Rules
         public int Length;
         public int Frozen;
         public bool Hidden;
+        public int LockedBy;
         public int Filled;
         public int? BayIndex;
         public bool Departed;
@@ -109,7 +112,7 @@ namespace SnackJam.Rules
     public sealed class TapResult
     {
         public bool Ok;
-        /// <summary>not_playing | invalid_truck | path_blocked | snowed_in | flooded | gate_closed | bays_full, or null when Ok.</summary>
+        /// <summary>not_playing | invalid_truck | path_blocked | snowed_in | locked | flooded | gate_closed | bays_full, or null when Ok.</summary>
         public string Reason;
         public List<GameEvent> Events = new();
     }

@@ -8,6 +8,7 @@ Snack Jam is a mobile puzzle game: tap food trucks out of a jammed parking lot i
 
 | Path | What |
 |---|---|
+| `docs/PROGRESS.md` | What is done and what is still open. Update every session |
 | `docs/MASTER_PLAN.md` | Current plan. Source of truth for roadmap and Rules v2 |
 | `docs/superpowers/specs/…design.md` | Design spec v1. Rules in §5 are being replaced by Master Plan §3 |
 | `docs/rnd/…rnd.md` | Market research |
@@ -68,6 +69,7 @@ tests/         One test file per rules module, level solvability + bands, golden
 9. **Assets need a row in `assets/MANIFEST.md`** (source, license). Never use assets taken from another game. Never copy another game's levels, names or UI.
 10. Tests first for any rules change. Keep `npm test` and `npm run build` green.
 11. **The canvas design is the visual source of truth.** The Unity game's colours, materials and lighting must match the design renders (`art/blender/renders/`, shown on the canvas design artifact). Design first, then build. After any visual change in Unity, capture the same view (PlayMode captures in `unity/captures/` or the iOS simulator) and compare it side by side with the matching render; fix differences in colour, brightness, contrast and light before calling it done. If the game must differ, change the design first.
+12. **Download size is a main constraint.** Every feature and asset is judged on what it adds to the iOS and Android download (target under 100 MB). Prefer live 3D and procedural effects over pre-rendered frames, reuse existing models instead of copies, compress textures per platform, and state the size impact of each change.
 
 ## Current state (2026-12-19)
 

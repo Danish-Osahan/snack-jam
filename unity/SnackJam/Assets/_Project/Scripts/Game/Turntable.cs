@@ -47,11 +47,11 @@ namespace SnackJam.Game
         }
 
         /// <summary>Swaps the truck on the pedestal, keeping its heading.</summary>
-        public static void Show(string model, string decal = null)
+        public static void Show(string model, string style = null)
         {
             if (truck != null) UnityEngine.Object.Destroy(truck);
             truck = BoardView.Spawn(model, spin);
-            BoardView.Decal(truck, decal ?? Rewards.On(model.Split('_')[1]), model);
+            BoardView.Style(truck, style ?? Rewards.Worn, model);
             var bounds = new Bounds(truck.transform.position, Vector3.zero);
             foreach (var r in truck.GetComponentsInChildren<Renderer>())
             {
@@ -68,13 +68,12 @@ namespace SnackJam.Game
             root.position = new Vector3(0, -500, 0); // far below the lot, out of the game camera's view
             spin = new GameObject("Spin").transform;
             spin.SetParent(root, false);
-            spin.localRotation = Quaternion.Euler(0, 25, 0); // starts on a three-quarter view from behind: the decal on the back wall shows
+            spin.localRotation = Quaternion.Euler(0, 25, 0); // starts on a three-quarter view from behind
 
-            var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            BoardView.Kill(disc.GetComponent<Collider>());
+            var disc = new GameObject("Pedestal", typeof(MeshFilter), typeof(MeshRenderer));
+            disc.GetComponent<MeshFilter>().sharedMesh = Disc(1.05f, 0.1f, 72); // Unity's cylinder has 20 sides: they showed
             disc.transform.SetParent(root, false);
-            disc.transform.localPosition = new Vector3(0, -0.05f, 0);
-            disc.transform.localScale = new Vector3(2.1f, 0.05f, 2.1f);
+            disc.transform.localPosition = new Vector3(0, -0.1f, 0);
             BoardView.Paint(disc, new Color32(0xF4, 0xF7, 0xFB, 255), 0.2f);
             disc.layer = Layer;
 
@@ -91,6 +90,31 @@ namespace SnackJam.Game
             if (Camera.main != null) Camera.main.cullingMask &= ~(1 << Layer);
             RenderPipelineManager.beginCameraRendering += (_, c) => Studio(c, true);
             RenderPipelineManager.endCameraRendering += (_, c) => Studio(c, false);
+        }
+
+        /// <summary>A round pedestal: top cap and a rounded-looking side, radius r, height h, n sides.</summary>
+        static Mesh Disc(float r, float h, int n)
+        {
+            var v = new System.Collections.Generic.List<Vector3> { new(0, h, 0) };
+            var t = new System.Collections.Generic.List<int>();
+            for (var i = 0; i < n; i++)
+            {
+                var a = Mathf.PI * 2 * i / n;
+                var p = new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r);
+                v.Add(p + Vector3.up * h); // 1 + 3i: top rim
+                v.Add(p + Vector3.up * h); // 2 + 3i: side top (own normal)
+                v.Add(p);                  // 3 + 3i: side bottom
+            }
+            for (var i = 0; i < n; i++)
+            {
+                int k = 1 + 3 * i, m = 1 + 3 * ((i + 1) % n);
+                t.AddRange(new[] { 0, m, k, k + 1, m + 1, m + 2, k + 1, m + 2, k + 2 });
+            }
+            var mesh = new Mesh();
+            mesh.SetVertices(v);
+            mesh.SetTriangles(t, 0);
+            mesh.RecalculateNormals();
+            return mesh;
         }
 
         static Light sun;

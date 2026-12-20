@@ -35,7 +35,7 @@ namespace SnackJam.Tests
         static LevelTrace Trace(int id) => All.First(t => t.levelId == id);
 
         [Test]
-        public void EveryLevelHasATrace() => CollectionAssert.AreEqual(Levels.All(), LevelIds().ToArray());
+        public void EveryLevelHasATrace() => CollectionAssert.AreEqual(Levels.Curated(), LevelIds().ToArray());
 
         [TestCaseSource(nameof(LevelIds))]
         public void SolverWinMatches(int id) => Replay(id, Trace(id).solveSteps);

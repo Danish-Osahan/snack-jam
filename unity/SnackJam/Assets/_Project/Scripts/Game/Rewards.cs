@@ -11,11 +11,11 @@ namespace SnackJam.Game
     /// </summary>
     public static class Rewards
     {
-        public enum Kind { Coins, Hint, Tray, Crate, Decal }
+        public enum Kind { Coins, Hint, Tray, Crate, Part }
         public readonly struct Prize
         {
-            public readonly Kind Kind; public readonly int Amount; public readonly string Decal;
-            public Prize(Kind k, int n, string decal = null) { Kind = k; Amount = n; Decal = decal; }
+            public readonly Kind Kind; public readonly int Amount; public readonly string Style;
+            public Prize(Kind k, int n, string style = null) { Kind = k; Amount = n; Style = style; }
         }
 
         public static readonly Prize[] Calendar =
@@ -24,15 +24,20 @@ namespace SnackJam.Game
             new(Kind.Coins, 150), new(Kind.Hint, 2), new(Kind.Crate, 1),
         };
 
-        /// <summary>Garage decals: name, icon, tint, coin price (0 = not for sale). Star and None come free.</summary>
-        public static readonly (string name, string icon, string tint, int price)[] Decals =
+        /// <summary>
+        /// Garage styles (canvas 61, 63): the whole fleet wears one. A style adds kit around a truck and never changes its
+        /// colour, which is how players match it to its dish. Each is bought with coins, or unlocked by `ads` rewarded ads or
+        /// `parts` crate parts. Owning the whole Night Market set adds 10% to every win's coins.
+        /// </summary>
+        public static readonly (string id, string name, int price, int ads, int parts)[] Styles =
         {
-            ("None", "none", "grey", 0), ("Star", "star", "gold", 0), ("Stripes", "stripes", "pink", 200), ("Flame", "flame", "orange", 350),
-            ("Snowflake", "snow", "blue", 250), ("Polka", "polka", "purple", 200), ("Heart", "heart", "pink", 300), ("Crown", "crown", "gold", 0),
+            ("classic", "Classic", 0, 0, 0), ("neon", "Neon Night", 1200, 3, 0), ("retro", "Retro Diner", 1500, 0, 3), ("lantern", "Lanterns", 1800, 0, 0),
         };
 
         public const string DayKey = "snackjam.daily.day", LastKey = "snackjam.daily.last", CratesKey = "snackjam.crates", OpenedKey = "snackjam.crates.opened";
-        public static string DecalKey(string name) => $"snackjam.decal.{name.ToLowerInvariant()}";
+        public const string WornKey = "snackjam.style.on";
+        public static string StyleKey(string id) => $"snackjam.style.{id}";
+        public static string ProgressKey(string id) => $"snackjam.style.{id}.n";
 
         // ---------- Daily ----------
 
@@ -52,6 +57,25 @@ namespace SnackJam.Game
             return p;
         }
 
+        // ---------- Free gift (Shop): a rewarded ad for coins, a few times a day ----------
+
+        public const string GiftKey = "snackjam.gift", GiftDayKey = "snackjam.gift.day";
+        public const int GiftsADay = 3, GiftCoins = 100;
+        public static int GiftsLeft(DateTime today) => PlayerPrefs.GetString(GiftDayKey) == Stamp(today) ? GiftsADay - PlayerPrefs.GetInt(GiftKey) : GiftsADay;
+
+        /// <summary>Call after the ad was watched to the reward.</summary>
+        public static bool Gift(DateTime today)
+        {
+            var left = GiftsLeft(today);
+            if (left == 0) return false;
+            PlayerPrefs.SetString(GiftDayKey, Stamp(today));
+            PlayerPrefs.SetInt(GiftKey, GiftsADay - left + 1);
+            Wallet.Earn(GiftCoins);
+            PlayerPrefs.Save();
+            Analytics.Coins(true, GiftCoins, "ad", "gift");
+            return true;
+        }
+
         // ---------- Crates ----------
 
         public static int Crates => PlayerPrefs.GetInt(CratesKey);
@@ -69,7 +93,7 @@ namespace SnackJam.Game
             return p;
         }
 
-        /// <summary>Crate n's prize: coins 45%, hint 25%, tray 15%, an unowned decal 15% (coins if all are owned).</summary>
+        /// <summary>Crate n's prize: coins 45%, hint 25%, tray 15%, a part of an unowned style 15% (coins if none is left).</summary>
         public static Prize Draw(int n)
         {
             var r = new System.Random(n * 7919 + 17);
@@ -78,36 +102,53 @@ namespace SnackJam.Game
             if (roll < 45) return coins;
             if (roll < 70) return new Prize(Kind.Hint, 1);
             if (roll < 85) return new Prize(Kind.Tray, 1);
-            var left = Decals.Where(d => d.price > 0 && !Owns(d.name)).ToArray();
-            return left.Length == 0 ? coins : new Prize(Kind.Decal, 1, left[r.Next(left.Length)].name);
+            var left = Styles.Where(d => d.parts > 0 && !Owns(d.id)).ToArray();
+            return left.Length == 0 ? coins : new Prize(Kind.Part, 1, left[r.Next(left.Length)].id);
         }
 
-        // ---------- Decals ----------
+        // ---------- Styles ----------
 
-        public static bool Owns(string decal) => decal is "None" or "Star" || PlayerPrefs.GetInt(DecalKey(decal)) == 1;
-        public static string OnKey(string truck) => $"snackjam.decal.on.{truck}";
+        static (string id, string name, int price, int ads, int parts) Of(string id) => Styles.First(d => d.id == id);
+        public static bool Owns(string style) => style == "classic" || PlayerPrefs.GetInt(StyleKey(style)) == 1;
+        public static int Progress(string style) => PlayerPrefs.GetInt(ProgressKey(style));
 
-        /// <summary>The decal a truck colour wears; each colour wears its own.</summary>
-        public static string On(string truck) => PlayerPrefs.GetString(OnKey(truck), "None");
+        /// <summary>The style the whole fleet wears.</summary>
+        public static string Worn => PlayerPrefs.GetString(WornKey, "classic");
 
-        public static bool Put(string truck, string decal)
+        public static bool Wear(string style)
         {
-            if (!Owns(decal)) return false;
-            PlayerPrefs.SetString(OnKey(truck), decal);
+            if (!Owns(style)) return false;
+            PlayerPrefs.SetString(WornKey, style);
             PlayerPrefs.Save();
             return true;
         }
 
-        public static bool BuyDecal(string decal)
+        public static bool BuyStyle(string style)
         {
-            var price = Decals.FirstOrDefault(d => d.name == decal).price;
-            if (price == 0 || Owns(decal) || Wallet.Coins < price) return false;
+            var price = Of(style).price;
+            if (price == 0 || Owns(style) || Wallet.Coins < price) return false;
             Wallet.Earn(-price);
-            PlayerPrefs.SetInt(DecalKey(decal), 1);
-            PlayerPrefs.Save();
-            Analytics.Coins(false, price, "decal", decal.ToLowerInvariant());
+            Unlock(style);
+            Analytics.Coins(false, price, "style", style);
             return true;
         }
+
+        /// <summary>One rewarded ad (or crate part) towards a style; true once that unlocks it.</summary>
+        public static bool Step(string style)
+        {
+            var d = Of(style);
+            var need = Math.Max(d.ads, d.parts);
+            if (Owns(style) || need == 0) return false;
+            var n = Progress(style) + 1;
+            PlayerPrefs.SetInt(ProgressKey(style), n);
+            if (n >= need) Unlock(style); else PlayerPrefs.Save();
+            return n >= need;
+        }
+
+        static void Unlock(string style) { PlayerPrefs.SetInt(StyleKey(style), 1); PlayerPrefs.Save(); }
+
+        /// <summary>A win's coins: +10% once the whole set is owned.</summary>
+        public static int WinCoins(int tips) => Styles.All(d => Owns(d.id)) ? tips + tips / 10 : tips;
 
         static void Grant(Prize p, string from)
         {
@@ -117,7 +158,7 @@ namespace SnackJam.Game
                 case Kind.Hint: Wallet.Give(Wallet.Item.Hint, p.Amount); break;
                 case Kind.Tray: Wallet.Give(Wallet.Item.Tray, p.Amount); break;
                 case Kind.Crate: PlayerPrefs.SetInt(CratesKey, Crates + p.Amount); break;
-                case Kind.Decal: PlayerPrefs.SetInt(DecalKey(p.Decal), 1); break;
+                case Kind.Part: Step(p.Style); break;
             }
         }
     }

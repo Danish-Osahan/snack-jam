@@ -25,3 +25,7 @@ xcode.log
 dm.log
 dm-results.xml
 *.log
+# GameAnalytics keys (secret key inside): stays on this Mac
+SnackJam/Assets/Resources/GameAnalytics/Settings.asset*
+pm.xml
+pm.log

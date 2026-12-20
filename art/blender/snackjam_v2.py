@@ -1548,7 +1548,7 @@ HEAD_PARTS = ("Head", "Jaw", "Ear", "Earring", "Nose", "EyeWhite", "Iris", "Pupi
               "ChefBand", "ChefPuff", "Rim", "Shade", "Temple", "Bridge", "Band", "Cup")
 
 
-def export_fbx(root, name, legs=False):
+def export_fbx(root, name, legs=False, wheels=False):
     """Export one model for Unity as a single mesh (one draw call; nested empties confuse FBX axis baking).
     legs=True (people): each leg and its shoe become their own mesh, LegL / LegR, pivoted at the hip, so Unity can
     swing them in a walk cycle."""
@@ -1607,6 +1607,24 @@ def export_fbx(root, name, legs=False):
             meshes = [o for o in meshes if o not in grp]
             o = _join(grp, "Head")
             bpy.context.scene.cursor.location = (0, 0, neck)
+            bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+            parts.append(o)
+        bpy.context.scene.cursor.location = (0, 0, 0)
+    if wheels:  # each tyre with its hub becomes WheelN, pivoted at its axle, so Unity can turn it
+        tyres = [o for o in meshes if o.name.split(".")[0] == "Tyre"]
+        hubs = [o for o in meshes if o.name.split(".")[0] == "Hub"]
+        groups = [(ty.matrix_world.translation.copy(), [ty] + [h for h in hubs if (h.matrix_world.translation - ty.matrix_world.translation).length < 0.01])
+                  for ty in tyres]  # grouped before any join: joining removes the objects it merges
+        used = {o.name for _, g in groups for o in g}
+        meshes = [o for o in meshes if o.name not in used]
+        lug = material("Lug", rgba(0xF4F7FB), rough=0.4)
+        for i, (c, grp) in enumerate(groups):
+            sx = 1 if c.x > 0 else -1
+            for k in range(2):  # a white cross on the hub, so a turning wheel reads as turning
+                sp = box("Spoke", (0.02, 0.2, 0.035), (c.x + sx * 0.066, c.y, c.z), lug, None, bevel=0.005, rot=(math.pi / 2 * k, 0, 0))
+                grp.append(sp)
+            o = _join(grp, f"Wheel{i}")
+            bpy.context.scene.cursor.location = c
             bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
             parts.append(o)
         bpy.context.scene.cursor.location = (0, 0, 0)

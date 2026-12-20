@@ -22,7 +22,7 @@ namespace SnackJam.Game
             var i = settings == null ? -1 : settings.Platforms.IndexOf(Application.platform);
             if (i < 0 || string.IsNullOrEmpty(settings.GetGameKey(i))) return;
             settings.ResourceCurrencies = new List<string> { "coins" }; // read by Initialize
-            settings.ResourceItemTypes = new List<string> { "win", "pack", "booster", "reward", "decal", "ad" };
+            settings.ResourceItemTypes = new List<string> { "win", "pack", "booster", "reward", "style", "ad" };
             Object.DontDestroyOnLoad(new GameObject("GameAnalytics").AddComponent<GameAnalytics>());
             GameAnalytics.Initialize();
             on = true;

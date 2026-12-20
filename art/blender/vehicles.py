@@ -122,4 +122,46 @@ def tuktuk(color, cells=1, name=None):
     _dish(root, m, color, cells, 0.76)
     return root
 
-KINDS = {"snow": snowcat, "beach": surfvan, "park": tuktuk}
+def jeep(color, cells=1, name=None):
+    """Canyon: an open desert jeep, chunky tyres, roll bar, spare wheel; longer ones carry a canvas-topped kitchen."""
+    root = empty(name or f"Jeep_{color}_{cells}"); m = _mats(color)
+    W, front = 0.86, -0.45; back = 0.45 + (cells - 1); L = back - front; mid = (front + back) / 2
+    sand = material("Canvas", rgba(0xF2DDB0), rough=0.8)
+    for y in [front + 0.2, back - 0.2] + ([mid] if cells >= 3 else []):
+        for sx in (-1, 1): _wheel(root, m, sx * (W / 2 - 0.03), y, 0.17)
+    for sx in (-1, 1):                                   # chunky fenders over every wheel line
+        box("Fender", (0.14, L - 0.08, 0.06), (sx * (W / 2 - 0.03), mid, 0.36), m["deep"], root, bevel=0.03)
+    box("Tub", (W - 0.06, L - 0.02, 0.24), (0, mid, 0.34), m["body"], root, bevel=0.08, seg=4)
+    box("Hood", (W - 0.1, 0.34, 0.12), (0, front + 0.18, 0.5), m["body"], root, bevel=0.05, seg=3)
+    box("Grille", (W - 0.26, 0.03, 0.16), (0, front - 0.005, 0.38), m["cream"], root, bevel=0.02)
+    for gx in (-0.15, -0.05, 0.05, 0.15):
+        box("Slot", (0.035, 0.035, 0.12), (gx, front - 0.02, 0.38), material("Ink", rgba(0x2A1E3D), 0.4), root)
+    for sx in (-1, 1):
+        cyl("Headlamp", 0.055, 0.03, (sx * 0.3, front - 0.01, 0.42), m["lamp"], root, rot=(math.pi / 2, 0, 0))
+    box("Windshield", (W - 0.14, 0.03, 0.2), (0, front + 0.36, 0.66), m["glass"], root, bevel=0.02, rot=(math.radians(-12), 0, 0))
+    side_plates(root, _plate(color), mid, 0.34, (W - 0.06) / 2, w=0.2, h=0.15)
+    if cells == 1:
+        for y in (front + 0.42, back - 0.12):            # roll bar hoops
+            for sx in (-1, 1): cyl("Roll", 0.022, 0.36, (sx * 0.34, y, 0.64), m["chrome"], root)
+            box("RollTop", (0.7, 0.04, 0.04), (0, y, 0.82), m["chrome"], root)
+        for sx in (-1, 1): box("RollSide", (0.04, back - 0.12 - front - 0.42, 0.04), (sx * 0.34, (front + 0.42 + back - 0.12) / 2, 0.82), m["chrome"], root)
+        box("Seat", (W - 0.3, 0.2, 0.14), (0, back - 0.22, 0.52), m["cream"], root, bevel=0.05)
+        _chevron(root, m, front + 0.04, 0.57)
+        _dish(root, m, color, 1, 0.84)
+    else:
+        kf = front + 0.5; kl = back - kf; ky = (kf + back) / 2
+        box("Kitchen", (W - 0.1, kl - 0.04, 0.3), (0, ky, 0.6), m["body"], root, bevel=0.07, seg=4)
+        for sx in (-1, 1):
+            box("Hatch", (0.03, kl * 0.6, 0.12), (sx * (W / 2 - 0.05), ky, 0.62), m["glass"], root, bevel=0.015)
+        box("Top", (W, kl + 0.02, 0.06), (0, ky, 0.79), m["body"], root, bevel=0.03)   # canvas top in body colour, sand piping
+        box("TopTrim", (W + 0.02, kl + 0.04, 0.025), (0, ky, 0.755), sand, root, bevel=0.01)
+        for sx in (-1, 1):                               # roof rack rails and two fuel cans: reads as a jeep from above
+            box("Rack", (0.035, kl - 0.16, 0.035), (sx * 0.36, ky, 0.85), m["chrome"], root)
+            box("Jerrycan", (0.16, 0.12, 0.13), (sx * 0.22, back - 0.14, 0.88), material("Olive", rgba(0x6B7A3A), 0.7), root, bevel=0.025)
+        _chevron(root, m, front + 0.04, 0.57)
+        _dish(root, m, color, cells, 0.82)
+    cyl("Spare", 0.15, 0.08, (0, back + 0.03, 0.45), m["tyre"], root, rot=(math.pi / 2, 0, 0), bevel=0.03)
+    cyl("SpareHub", 0.06, 0.085, (0, back + 0.03, 0.45), m["chrome"], root, rot=(math.pi / 2, 0, 0))
+    return root
+
+KINDS = {"snow": snowcat, "beach": surfvan, "park": tuktuk, "canyon": jeep}

@@ -1,0 +1,3 @@
+# Snack Jam - authorised ad sellers. Host at https://<your-domain>/app-ads.txt (the site listed in both stores).
+# Replace pub-0000000000000000 with your AdMob publisher ID (AdMob -> Settings -> Account information).
+google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0

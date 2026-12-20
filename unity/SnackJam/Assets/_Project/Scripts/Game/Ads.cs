@@ -22,12 +22,25 @@ namespace SnackJam.Game
         public const int FirstInterstitialLevel = 15, LevelsBetween = 3;
         public const float SecondsBetween = 120;
 
-        /// <summary>The interstitial pacing rule on its own, so it can be tested.</summary>
+        /// <summary>
+        /// The interstitial pacing rule on its own, so it can be tested. Courtesy: never on the session's first win
+        /// (lastLevel &lt; 0 until then), and the clock restarts after any rewarded ad the player chose to watch.
+        /// </summary>
         public static bool InterstitialDue(int level, int lastLevel, float now, float lastTime) =>
-            level >= FirstInterstitialLevel && level - lastLevel >= LevelsBetween && now - lastTime >= SecondsBetween;
+            level >= FirstInterstitialLevel && lastLevel >= 0 && level - lastLevel >= LevelsBetween && now - lastTime >= SecondsBetween;
 
-        static int lastLevel = -99;
+        static int lastLevel = -1;
         static float lastTime = -999;
+
+        /// <summary>Is an interstitial due after this win? The session's first win only starts the count.</summary>
+        static bool Due(int level)
+        {
+            if (lastLevel < 0) lastLevel = level;
+            return InterstitialDue(level, lastLevel, Time.realtimeSinceStartup, lastTime);
+        }
+
+        /// <summary>A rewarded ad just ran: no forced ad for another SecondsBetween.</summary>
+        static void Watched() => lastTime = Time.realtimeSinceStartup;
 
 #if (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
 #if UNITY_ANDROID
@@ -90,7 +103,7 @@ namespace SnackJam.Game
             var ad = rewarded;
             rewarded = null;
             var earned = false;
-            ad.OnAdFullScreenContentClosed += () => Main(() => { ad.Destroy(); Analytics.Ad("rewarded", placement, earned); done(earned); LoadRewarded(); });
+            ad.OnAdFullScreenContentClosed += () => Main(() => { ad.Destroy(); Watched(); Analytics.Ad("rewarded", placement, earned); done(earned); LoadRewarded(); });
             ad.OnAdFullScreenContentFailed += _ => Main(() => { ad.Destroy(); done(false); LoadRewarded(); });
             ad.Show(_ => earned = true);
         }
@@ -98,7 +111,7 @@ namespace SnackJam.Game
         /// <summary>After a win, before the next level: maybe one interstitial, then carry on.</summary>
         public static void AfterWin(int level, Action then)
         {
-            if (!InterstitialDue(level, lastLevel, Time.realtimeSinceStartup, lastTime) || interstitial == null || !interstitial.CanShowAd())
+            if (!Due(level) || interstitial == null || !interstitial.CanShowAd())
             {
                 LoadInterstitial();
                 then();
@@ -135,13 +148,14 @@ namespace SnackJam.Game
 
         public static void ShowRewarded(string placement, Action<bool> done)
         {
+            Watched();
             Analytics.Ad("rewarded", placement, true);
             done(true);
         }
 
         public static void AfterWin(int level, Action then)
         {
-            if (InterstitialDue(level, lastLevel, Time.realtimeSinceStartup, lastTime)) { lastLevel = level; lastTime = Time.realtimeSinceStartup; }
+            if (Due(level)) { lastLevel = level; lastTime = Time.realtimeSinceStartup; }
             then();
         }
 #endif

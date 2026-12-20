@@ -22,7 +22,7 @@ namespace SnackJam.Game
         public bool Busy => running > 0;
         public int TotalTips => Wallet.Coins;
         public int CrateProgress => PlayerPrefs.GetInt(WinsKey) % 3;
-        public bool HasNextLevel => LevelId < Levels.All()[^1];
+        public bool HasNextLevel => LevelId < Levels.Count;
         public GameHud Hud => hud;
         const string WinsKey = "snackjam.wins";
         GameHud hud;
@@ -41,7 +41,7 @@ namespace SnackJam.Game
         readonly HashSet<string> gone = new();
         readonly HashSet<string> waiting = new();
         int running;
-        bool tipsBanked;
+        bool tipsBanked, counted;
 
         /// <summary>This win's coins were doubled by an ad.</summary>
         public bool Doubled { get; private set; }
@@ -94,6 +94,49 @@ namespace SnackJam.Game
         }
 
         int rush; // matched serves in a row this level, for the best-rush stat
+
+        /// <summary>
+        /// Clean chain (canvas 65): trucks served straight to their customer in a row. A truck left waiting on its tray,
+        /// a wrong serve or an undo breaks it. ponytail: chain bonus coins stay banked across an undo.
+        /// </summary>
+        public int Chain { get; private set; }
+        public int BestChain { get; private set; }
+        public int ChainBonus { get; private set; }
+        /// <summary>The trail that turned gold this level, if any; medal levels (0..3) before and after this win.</summary>
+        public string GoldNew { get; private set; }
+        public int MedalsBefore { get; private set; }
+        bool waitForgiven, crateStepped;
+        string worn;
+
+        void BreakChain()
+        {
+            if (Chain >= 3) hud.Combo("Chain broken");
+            Chain = 0;
+        }
+
+        /// <summary>Medals (0..3) a chain earns on this level.</summary>
+        public int Medals(int chain) => Targets.Count(m => chain >= m);
+
+        /// <summary>This level's bronze, silver and gold chain targets.</summary>
+        public int[] Targets { get; private set; } = { 3, 5, 7 };
+
+        /// <summary>A clean serve: the chain grows, coins multiply, and the worn trail's perk and gold may fire.</summary>
+        void Chained(Transform t, int tip, out float mult)
+        {
+            Chain++;
+            BestChain = Mathf.Max(BestChain, Chain);
+            mult = Trails.Mult(Chain, Targets, worn);
+            ChainBonus += Mathf.RoundToInt(tip * (mult - 1));
+            if (Chain >= 3) { hud.Combo($"Chain {Chain}!"); Feel.Play("combo"); }
+            if (Chain == Targets[1] && Chain >= 3 && worn == "popcorn" && !crateStepped)
+            {
+                crateStepped = true;
+                PlayerPrefs.SetInt(WinsKey, PlayerPrefs.GetInt(WinsKey) + 1); // a crate step, as a win gives
+                if (CrateProgress == 0) Rewards.AddCrate();
+                hud.Float(t.position + Vector3.up * 2f, "Popcorn: crate +1", "love");
+            }
+            if (Chain == Targets[2] && Targets[2] >= Trails.GoldFloor && Trails.EarnGold(worn)) GoldNew = worn;
+        }
         float leftAt = float.MaxValue;
         const float AwayForHome = 60; // seconds
 
@@ -102,8 +145,7 @@ namespace SnackJam.Game
         {
             get
             {
-                var ids = Levels.All();
-                return Mathf.Clamp(PlayerPrefs.GetInt(BestKey, PlayerPrefs.GetInt(LevelKey, ids[0])), ids[0], ids[^1]);
+                return Mathf.Clamp(PlayerPrefs.GetInt(BestKey, PlayerPrefs.GetInt(LevelKey, 1)), 1, Levels.Count);
             }
         }
 
@@ -170,8 +212,13 @@ namespace SnackJam.Game
             LevelId = id;
             PlayerPrefs.SetInt(LevelKey, id);
             rush = 0;
+            Chain = BestChain = ChainBonus = 0;
+            GoldNew = null;
+            waitForgiven = crateStepped = false;
+            worn = Trails.Worn;
             hud.Menus.Hide();
             var level = Levels.Load(id);
+            Targets = Trails.Targets(id, level.Trucks.Count);
             Controller = GameController.FromLevel(level);
             crowdStart = Rules.Crowd.Start(level.Trucks.Select(t => t.Color), level.Id);
             Crowd = crowdStart;
@@ -179,8 +226,10 @@ namespace SnackJam.Game
             tipsBanked = false;
             Doubled = false;
             hud.AdBoosterUsed = false;
+            undos = UndoCredit = 0;
             Rebuild();
-            Analytics.LevelStart(id, board.W.World.ToString().ToLowerInvariant());
+            Analytics.Leave();
+            counted = false; // the start is counted at the first tap: a level loaded behind Home isn't played yet
         }
 
         /// <summary>Throw the board away and lay it out again from the rules' current state (start, undo, extra bay).</summary>
@@ -212,7 +261,7 @@ namespace SnackJam.Game
             board.Trucks.Keys.Where(gone.Contains).ToList().ForEach(k => board.Trucks.Remove(k));
             waiting.Clear();
             crowd = new CrowdQueue(this, board.Root, board.CrowdZ, board.W.Outfit, Controller.Level.Window,
-                board.W.World switch { World.Snow => 1, World.Beach => 2, _ => board.W.Day ? 0 : 3 });
+                board.W.World switch { World.Snow => 1, World.Beach or World.Canyon => 2, _ => board.W.Day ? 0 : 3 });
             // Blender: area light 7 up, 1.4 in front of the trays; scale with the board so big levels stay lit.
             var reach = Mathf.Max(7f, board.ViewWidth * 1.15f);
             pool.transform.position = new Vector3(0, reach, board.TrayZ - 1.2f);
@@ -250,7 +299,7 @@ namespace SnackJam.Game
             queueLight.transform.position = new Vector3(0, 5, board.CrowdZ - 1.8f);
             queueLight.intensity = day ? 0 : 0.8f * 30f;
             crowd.Reset(Crowd);
-            Feel.Music(board.W.World switch { World.Snow => 1, World.Beach => 2, _ => board.W.Day ? 3 : 0 });
+            Feel.Music(board.W.World switch { World.Snow => 1, World.Beach or World.Canyon => 2, _ => board.W.Day ? 3 : 0 }); // ponytail: Canyon borrows the beach loop until it has its own
             Frame();
         }
 
@@ -291,7 +340,7 @@ namespace SnackJam.Game
         /// </summary>
         void FramePerspective()
         {
-            var k = Mathf.Max(1, board.ViewWidth / 7.2f, (board.StandZ - board.CrowdZ + 3.2f) / 17.2f) * Mathf.Max(1, 900f / 1950f / cam.aspect);
+            var k = Mathf.Max(1, board.ViewWidth / 7.2f, (board.StandZ - board.CrowdZ - BoardView.CrowdDrop + 3.2f) / 17.2f) * Mathf.Max(1, 900f / 1950f / cam.aspect);
             var rot = Quaternion.Euler(Pitch, Yaw, 0);
             cam.fieldOfView = Fov;
             cam.transform.SetPositionAndRotation(board.Root.TransformPoint(board.Focus + new Vector3(0, 0.4f, -1.0f)) - rot * Vector3.forward * (41 * k), rot);
@@ -381,6 +430,7 @@ namespace SnackJam.Game
         {
             if (Busy) return new TapResult { Reason = "busy" };
             var r = Controller.TapTruck(id);
+            if (r.Ok && !counted) { counted = true; Analytics.LevelStart(LevelId, board.W.World.ToString().ToLowerInvariant()); }
             if (!r.Ok)
             {
                 if (r.Reason != "busy") { Feel.Play("blocked"); Feel.Haptic(Feel.Buzz.Medium); }
@@ -393,6 +443,12 @@ namespace SnackJam.Game
                 {
                     StartCoroutine(Wiggle(w));
                     hud.Float(w.position + Vector3.up, r.Reason == "flooded" ? "Tide is in!" : "Snowed in!");
+                }
+                if (r.Reason == "locked" && board.Trucks.TryGetValue(id, out var l))
+                {
+                    StartCoroutine(Wiggle(l));
+                    hud.Float(l.position + Vector3.up, "Locked! Free its key");
+                    if (board.Trucks.TryGetValue($"truck-{Controller.Truck(id).LockedBy - 1}", out var key)) StartCoroutine(Wiggle(key)); // point at the key truck
                 }
                 return r;
             }
@@ -444,6 +500,9 @@ namespace SnackJam.Game
                         Stats.Add(Stats.Dishes, Controller.Truck(e.TruckId).Capacity);
                         rush = served[s].Match ? rush + 1 : 0;
                         Stats.Max(Stats.Rush, rush);
+                        var mult = 1f;
+                        if (served[s].Match && !waiting.Contains(e.TruckId)) Chained(t, served[s].Tip, out mult);
+                        else if (!served[s].Match) BreakChain();
                         Feel.Play("depart");
                         Feel.Play(served[s].Match ? "happy" : "sad", 1, 0.8f);
                         Feel.Haptic(served[s].Match ? Feel.Buzz.Light : Feel.Buzz.Medium);
@@ -455,11 +514,17 @@ namespace SnackJam.Game
                             hud.Mood(true);
                         }
                         else if (served[s].Match) hud.Mood(false);
-                        hud.Float(t.position + Vector3.up * 1.2f, served[s].IsVip && served[s].Match ? $"VIP +{served[s].Tip}" : $"+{served[s].Tip}");
-                        if (served[s].Match && Crowd.Streak >= 2) { hud.Combo($"Festival rush x{Crowd.Streak}!"); Feel.Play("combo"); }
+                        hud.Float(t.position + Vector3.up * 1.2f, (served[s].IsVip && served[s].Match ? $"VIP +{served[s].Tip}" : $"+{served[s].Tip}") + (mult > 1 ? $" ×{mult:0.#}" : ""));
                         s++;
                         board.Trucks.Remove(e.TruckId);
                         gone.Add(e.TruckId);
+                        if (Chain >= Mathf.Max(2, Targets[0]))
+                        {
+                            var trail = t.gameObject.AddComponent<Trail>();
+                            (trail.Id, trail.Gold, trail.Length) = (worn, Trails.Gold(worn), Controller.Truck(e.TruckId).Length);
+                            trail.Heat = Mathf.Clamp01((float)(Chain - Targets[0]) / Mathf.Max(1, Targets[2] - Targets[0]));
+                            trail.Blaze = Chain >= Targets[2];
+                        }
                         StartCoroutine(DriveOff(t));
                         yield return new WaitForSeconds(0.15f);
                         break;
@@ -469,11 +534,17 @@ namespace SnackJam.Game
             // Serving window: a full truck whose customer is not at the counter yet waits on its tray.
             foreach (var t in Controller.Trucks)
                 if (t.BayIndex != null && t.Filled >= t.Capacity && waiting.Add(t.Id) && board.Trucks.TryGetValue(t.Id, out var tr))
+                {
                     hud.Float(tr.position + Vector3.up * 2.2f, "Waiting for its customer");
+                    if (Chain > 0 && worn == "sprinkles" && !waitForgiven) { waitForgiven = true; hud.Float(tr.position + Vector3.up * 2.9f, "Sprinkles: chain kept!", "love"); }
+                    else BreakChain();
+                }
             if (Controller.Phase == Phase.Won && !tipsBanked)
             {
                 tipsBanked = true;
-                Wallet.Earn(Crowd.Tips);
+                Wallet.Earn(Rewards.WinCoins(Crowd.Tips + ChainBonus));
+                MedalsBefore = Medals(Trails.Best(LevelId));
+                Trails.SetBest(LevelId, BestChain);
                 Analytics.Coins(true, Crowd.Tips, "win", $"level_{LevelId:000}");
                 Analytics.LevelWin(LevelId, Crowd.Tips);
                 PlayerPrefs.SetInt(WinsKey, PlayerPrefs.GetInt(WinsKey) + 1);
@@ -553,11 +624,15 @@ namespace SnackJam.Game
             float d = 0, v = 0, roll = 0;
             var yaw = t.eulerAngles.y;
             var seg = 1;
+            var wheels = TrailShow.Wheels(t.gameObject);
             while (d < total && t != null)
             {
                 var dt = Time.deltaTime;
                 v = Mathf.MoveTowards(v, Mathf.Min(speed, Mathf.Sqrt(2 * accel * (total - d)) + 0.6f), accel * dt);
+                var was = d;
                 d = Mathf.Min(total, d + v * dt);
+                foreach (var w in wheels) // roll: 0.14 is the tyre radius in model units
+                    w.Rotate(t.right, (reverse ? -1 : 1) * (d - was) / (0.14f * t.lossyScale.x) * Mathf.Rad2Deg, Space.World);
                 while (seg < path.Count - 1 && len[seg] < d) seg++;
                 var a = path[seg - 1];
                 var b = path[seg];
@@ -759,10 +834,18 @@ namespace SnackJam.Game
             t.localScale = Vector3.one * to;
         }
 
+        int undos; // free undos used this level
+        public int UndoCredit; // undos paid for (coins or an ad), past the free ones
+        public int UndosLeft => Mathf.Max(0, GameHud.FreeUndos - undos);
+
         public void Undo()
         {
+            if (Busy || !Controller.CanUndo) return;
+            if (UndosLeft == 0 && UndoCredit == 0) { hud.OfferBuy(null, Undo, () => UndoCredit++); return; }
             var trayOut = !Controller.ExtraBayAvailable;
-            if (Busy || !Controller.Undo()) return;
+            if (!Controller.Undo()) return;
+            BreakChain();
+            if (UndosLeft > 0) undos++; else UndoCredit--;
             if (trayOut && Controller.ExtraBayAvailable) Wallet.Give(Wallet.Item.Tray); // undoing the extra tray gives it back
             Stats.Add(Stats.Undos);
             Analytics.Booster("undo");
@@ -811,6 +894,25 @@ namespace SnackJam.Game
             }
             foreach (var (id, cap) in board.Snow)
                 if (cap != null) cap.SetActive(Controller.Truck(id).Frozen > Controller.Exits);
+            foreach (var (id, lk) in board.Locks)
+            {
+                if (lk == null) continue;
+                // Floats over the roof and turns, like the key that opens it.
+                lk.transform.rotation = Quaternion.Euler(0, Time.time * 90, 0);
+                lk.transform.localPosition = new Vector3(0, 1.3f + Mathf.Sin(Time.time * 3 + 1.5f) * 0.08f, lk.transform.localPosition.z);
+                if (lk.activeSelf != Controller.IsLocked(id))
+                {
+                    lk.SetActive(!lk.activeSelf);
+                    if (!lk.activeSelf) { Feel.Play("tap"); hud.Float(lk.transform.position + Vector3.up * 0.5f, "Unlocked!"); }
+                }
+            }
+            foreach (var (id, key) in board.Keys)
+                if (key != null)
+                {
+                    key.transform.rotation = Quaternion.Euler(0, Time.time * 90, 0);
+                    key.transform.localPosition = new Vector3(0, 1.5f + Mathf.Sin(Time.time * 3) * 0.08f, key.transform.localPosition.z);
+                    key.SetActive(Controller.Truck(id).BayIndex == null && !Controller.Truck(id).Departed);
+                }
             // Trays warn: the last free one glows amber, and when all are full they all pulse red.
             var used = new bool[board.Trays.Count];
             foreach (var t in Controller.Trucks) if (t.BayIndex is int bi && bi < used.Length) used[bi] = true;

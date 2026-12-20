@@ -116,7 +116,7 @@
 .lbl.gold { color: #FFC93C; } .lbl.orange { color: #E8532A; } .lbl.blue { color: #3A6BE0; } .lbl.light { color: #DDEBFF; }
 .lbl.center { -unity-text-align: middle-center; }
 .card { background-color: #FFFFFF; border-radius: 24px; border-bottom-width: 3px; border-color: rgba(42, 30, 61, 0.07); }
-.round { width: 44px; height: 44px; border-radius: 22px; background-color: #FFFFFF; align-items: center; justify-content: center; border-bottom-width: 3px; border-color: rgba(42, 30, 61, 0.08); }
+.round { width: 44px; height: 44px; border-radius: 22px; background-color: #FFFFFF; align-items: center; justify-content: center; border-bottom-width: 3px; border-color: #DCD6E8; }
 .coin { width: 14px; height: 14px; border-radius: 9px; background-color: #FFC93C; border-width: 2px; border-color: #E0A100; }
 .coin.mid { width: 18px; height: 18px; margin-right: 5px; }
 .coin.big { width: 24px; height: 24px; border-radius: 12px; margin-right: 6px; }
@@ -172,7 +172,7 @@
 .dark .seg { background-color: rgba(255, 255, 255, 0.22); }
 .dark .seg.on { background-color: #3FAE5A; }
 .segtext { font-size: 12px; color: #5B7FA6; margin-top: 5px; }
-.isleart { position: absolute; left: 35px; top: 226px; width: 320px; height: 282px; background-size: contain; background-position-y: bottom; }
+.isleart { position: absolute; left: 0; top: 215px; width: 390px; height: 360px; background-size: cover; }
 .bub { position: absolute; width: 34px; height: 34px; margin-left: -17px; border-radius: 12px; background-color: #FFFFFF; align-items: center; justify-content: center; }
 .bubtail { position: absolute; bottom: -4px; width: 10px; height: 10px; background-color: #FFFFFF; rotate: 45deg; }
 .bubdish { width: 24px; height: 24px; background-size: contain; }
@@ -211,21 +211,15 @@
 .barfill { height: 100%; background-color: #3FAE5A; }
 .price { height: 34px; border-radius: 12px; background-color: #E8532A; color: #FFFFFF; font-size: 14px; -unity-text-align: middle-center; align-items: center; justify-content: center; border-bottom-width: 3px; border-color: #B33A18; }
 .price.go { margin-top: 10px; height: 38px; font-size: 17px; -unity-font: resource("Fonts/Fredoka-Bold"); }
-.price.soft { background-color: #F3F1F7; color: #2A1E3D; border-bottom-width: 0; align-self: stretch; }
+.price.soft { background-color: #F3F1F7; color: #2A1E3D; border-bottom-width: 3px; border-color: #DCD6E8; align-self: stretch; }
 .picker { margin-top: 214px; margin-bottom: 14px; flex-wrap: wrap; justify-content: center; }
 .pnode { width: 34px; height: 34px; margin: 3px; border-radius: 17px; background-color: #FFFFFF; -unity-text-align: middle-center; font-size: 14px; color: #2A1E3D; -unity-font: resource("Fonts/Fredoka-Bold"); border-bottom-width: 3px; border-color: rgba(42, 30, 61, 0.12); }
 .pnode.now { background-color: #E8532A; color: #FFFFFF; border-color: #B33A18; }
 
 /* Shop */
-.bundle { position: absolute; width: 358px; height: 140px; background-color: #3A2A5C; overflow: hidden; border-bottom-width: 0; }
-.bundleart { position: absolute; right: -14px; bottom: -6px; width: 170px; height: 151px; background-size: contain; }
-.bundletext { position: absolute; left: 18px; top: 16px; }
-.bundletitle { font-size: 24px; color: #FFFFFF; margin-top: 2px; }
-.bundleprice { width: 120px; height: 38px; margin-top: 10px; font-size: 16px; }
 .cards3 { position: absolute; width: 368px; }
 .cards3 > * { flex-grow: 1; flex-basis: 0; margin: 0 5px; }
-.booster { padding: 12px 10px 10px 10px; align-items: center; }
-.owned { position: absolute; top: 8px; right: 8px; font-size: 11px; color: #6B6380; background-color: #F3F1F7; border-radius: 8px; padding: 1px 6px; }
+.cards3.even { align-items: stretch; }
 .tint { width: 54px; height: 54px; border-radius: 18px; align-items: center; justify-content: center; margin-bottom: 6px; }
 .tint.big { width: 60px; height: 60px; border-radius: 20px; margin: 0 14px 0 0; }
 .tinticon { width: 30px; height: 30px; }
@@ -239,38 +233,80 @@
 .cardname { font-size: 15px; color: #2A1E3D; }
 .cardname.big { font-size: 20px; }
 .cardsub { font-size: 13px; color: #6B6380; white-space: normal; }
-.cardwhat { font-size: 10.5px; color: #8A82A0; -unity-text-align: upper-center; white-space: normal; min-height: 28px; margin: 4px 0 6px 0; }
-.booster .price { align-self: stretch; flex-direction: row; }
-.pricetext { color: #FFFFFF; font-size: 14px; }
-.pack { padding: 10px; align-items: center; }
-.stack { width: 84px; height: 50px; }
-.stackcoin { position: absolute; width: 30px; height: 12px; border-radius: 8px; background-color: #FFC93C; border-width: 2px; border-color: #E0A100; }
-.cardamount { font-size: 18px; color: #2A1E3D; margin: 6px 0; }
-.besttag { position: absolute; top: -9px; font-size: 10px; color: #FFFFFF; background-color: #3FAE5A; border-radius: 8px; padding: 2px 8px; }
+
+/* Shop and Garage: warm paper, chunky cards (canvas 61, 63) */
+.warmtitle { -unity-font: resource("Fonts/Fredoka-Bold"); top: 96px; font-size: 40px; color: #FFC93C; -unity-text-outline-width: 3px; -unity-text-outline-color: #2A1E3D; }
+.warmsub { top: 146px; left: 22px; }
+.gifthero { width: 358px; height: 136px; border-radius: 28px; overflow: hidden; background-color: #5B37C2; border-bottom-width: 6px; border-color: #2A1866; }
+.giftart { position: absolute; right: 0; top: 4px; width: 140px; height: 126px; background-size: contain; }
+.gifttext { position: absolute; left: 18px; top: 14px; }
+.ribbon { align-self: flex-start; font-size: 11px; letter-spacing: 1.2px; color: #2A1E3D; background-color: #FFC93C; border-radius: 8px; padding: 2px 9px; border-bottom-width: 2px; border-color: #C99600; }
+.giftamount { align-items: center; margin-top: 4px; }
+.gifttitle { -unity-font: resource("Fonts/Fredoka-Bold"); font-size: 26px; color: #FFFFFF; }
+.giftpips { align-items: center; margin-top: 2px; }
+.gpip { width: 22px; height: 7px; border-radius: 4px; background-color: rgba(255, 255, 255, 0.25); margin-right: 6px; }
+.gpip.on { background-color: #FFC93C; }
+.pipnote { font-size: 11.5px; color: #D9CEF5; margin-left: 2px; }
+.gogift { width: 150px; height: 36px; margin-top: 8px; border-radius: 15px; background-color: #3FAE5A; border-bottom-width: 4px; border-color: #2C8A43; align-items: center; justify-content: center; }
+.gogift.off { opacity: 0.5; }
+.goicon { width: 18px; height: 18px; margin-right: 8px; -unity-background-image-tint-color: #FFFFFF; }
+.gotext { -unity-font: resource("Fonts/Fredoka-Bold"); font-size: 18px; color: #FFFFFF; }
+.sec { position: absolute; width: 350px; justify-content: space-between; align-items: flex-end; }
+.sectitle { -unity-font: resource("Fonts/Fredoka-Bold"); font-size: 20px; color: #2A1E3D; }
+.secchip { font-size: 11px; color: #6B6380; background-color: #FFFFFF; border-radius: 10px; padding: 3px 9px; border-bottom-width: 2px; border-color: #E4DDEF; }
+.bcard { border-radius: 24px; background-color: #FFFFFF; border-bottom-width: 4px; border-color: #E4DDEF; overflow: hidden; align-items: center; padding-bottom: 10px; }
+.bhead { width: 100%; height: 60px; align-items: center; justify-content: center; }
+.bhead.green { background-color: #EEF9F0; } .bhead.blue { background-color: #EEF3FF; } .bhead.purple { background-color: #F6F0FF; }
+.orb { width: 46px; height: 46px; border-radius: 23px; align-items: center; justify-content: center; border-bottom-width: 5px; border-color: rgba(0, 0, 0, 0.18); }
+.orb.green { background-color: #3FBF5E; } .orb.blue { background-color: #5A8BF0; } .orb.purple { background-color: #9566F0; }
+.orbicon { width: 24px; height: 24px; -unity-background-image-tint-color: #FFFFFF; }
+.own { position: absolute; left: 66px; top: 4px; min-width: 24px; height: 24px; border-radius: 12px; background-color: #2A1E3D; color: #FFFFFF; font-size: 12px; -unity-text-align: middle-center; border-width: 2.5px; border-color: #FFFFFF; padding: 0 4px; }
+.bcard .bname, .dcard .bname { -unity-font: resource("Fonts/Fredoka-Bold"); font-size: 16px; color: #2A1E3D; margin-top: 6px; }
+.dcard .bname.small { font-size: 14px; margin-top: 7px; }
+.dcard .bname.tiny { font-size: 12.5px; margin-top: 8px; }
+.bdesc { font-size: 10.5px; color: #8A82A0; -unity-text-align: upper-center; white-space: normal; min-height: 26px; margin: 2px 8px 6px 8px; }
+.bnote { font-size: 10.5px; color: #8A82A0; margin-top: 8px; }
+.sbtn { width: 88%; height: 30px; border-radius: 12px; align-items: center; justify-content: center; -unity-text-align: middle-center; font-size: 13.5px; border-bottom-width: 3px; }
+.sbtn.gap { margin-top: 6px; }
+.sbtn.coin { background-color: #E8532A; border-color: #B33A18; width: 88%; height: 30px; border-top-width: 0; border-left-width: 0; border-right-width: 0; border-radius: 12px; }
+.sbtn.ad { background-color: #7A4AE0; border-color: #5A2FB8; }
+.sbtn.free { background-color: #E3F4E7; color: #2F8F4A; border-color: #BFE3C8; font-size: 12.5px; }
+.sbtn.claim { background-color: #3FAE5A; color: #FFFFFF; border-color: #2C8A43; }
+.sbtn.soft { background-color: #F3F1F7; color: #6B6380; border-color: #DCD6E8; font-size: 12px; }
+.sbtn.off { opacity: 0.5; }
+.sbtntext { color: #FFFFFF; font-size: 13.5px; }
+.sbtnicon { width: 15px; height: 15px; margin-right: 5px; -unity-background-image-tint-color: #FFFFFF; }
+.dcard { border-radius: 22px; background-color: #FFFFFF; border-bottom-width: 4px; border-color: #E4DDEF; overflow: hidden; align-items: center; padding-bottom: 10px; }
+.dcard.sel { border-color: #7A4AE0; }
+.dhead { width: 100%; height: 66px; align-items: center; justify-content: flex-end; }
+.dhead.classic { background-color: #DDF3E2; } .dhead.neon { background-color: #E3D6FF; } .dhead.retro { background-color: #FFEDB8; } .dhead.lantern { background-color: #FFDCD3; }
+.dart { width: 78px; height: 66px; margin-bottom: -6px; background-size: contain; }
+.tile { border-width: 3px; border-color: #FFFFFF; border-bottom-width: 4px; border-bottom-color: #E4DDEF; }
+.tile .dhead { height: 66px; }
+.tile .dart { width: 70px; height: 62px; }
+.cards4 { margin: 0 -4px; }
+.cards4 > * { flex-grow: 1; flex-basis: 0; margin: 0 4px; }
+.tilefoot { font-size: 11px; color: #6B6380; margin-top: 4px; }
+.tilefoot.ok { color: #2F8F4A; }
+.gstack { width: 358px; }
+.styleinfo { padding: 14px 14px 12px 14px; align-items: stretch; }
+.sec.flow { position: relative; width: auto; margin: 16px 4px 8px 4px; }
+.infowhat { font-size: 12px; color: #6B6380; white-space: normal; margin-top: 8px; }
+.wearchip { background-color: #E3F4E7; color: #2F8F4A; border-bottom-width: 0; align-self: center; }
+.garagefoot { width: 390px; -unity-text-align: middle-center; font-size: 11.5px; color: #8A82A0; }
+.infoname { -unity-font: resource("Fonts/Fredoka-Bold"); font-size: 22px; color: #2A1E3D; }
+.infosub { font-size: 12px; color: #8A82A0; }
+.newchip { background-color: #F1E8FF; color: #7A4AE0; border-bottom-width: 0; align-self: center; }
+.infoacts { margin-top: 12px; }
+.infoacts > .sbtn { flex-grow: 1; flex-basis: 0; width: auto; height: 40px; margin: 0 5px 0 0; font-size: 14px; }
+.setbar { height: 7px; margin: 0 4px; }
+.setseg { flex-grow: 1; height: 7px; border-radius: 4px; background-color: #E4DDEF; margin-right: 5px; }
+.setseg.on { background-color: #7A4AE0; }
+.setnote { font-size: 11.5px; color: #2F8F4A; margin: 6px 4px 10px 4px; }
+.spinchip { position: absolute; right: 18px; top: 334px; }
 
 /* Garage */
-.stage { position: absolute; left: 0; right: 0; top: 170px; height: 190px; }
-.pedestal { position: absolute; left: 70px; right: 70px; bottom: 8px; height: 64px; border-radius: 50%; background-color: #F4F7FB; border-bottom-width: 6px; border-color: #DCE4EF; }
-.previewtruck { position: absolute; left: 85px; bottom: 30px; width: 220px; height: 196px; background-size: contain; background-position-y: bottom; }
-.decalstar { position: absolute; left: 172px; top: 104px; width: 34px; height: 34px; }
-.picks { position: absolute; left: 16px; right: 16px; top: 366px; justify-content: center; }
-.pick { width: 52px; height: 40px; margin: 0 4px; border-radius: 14px; background-color: #FFFFFF; align-items: center; justify-content: center; border-bottom-width: 3px; border-color: rgba(42, 30, 61, 0.08); }
-.pick.on { border-width: 3px; border-color: #2A1E3D; }
-.pickart { width: 42px; height: 36px; background-size: contain; }
-.segtabs { position: absolute; left: 16px; right: 16px; top: 418px; background-color: #ECEAF1; border-radius: 16px; padding: 4px; }
-.segtab { flex-grow: 1; flex-basis: 0; height: 34px; margin: 0 3px; border-radius: 12px; -unity-text-align: middle-center; font-size: 13px; color: #6B6380; }
-.segtab.on { background-color: #FFFFFF; color: #2A1E3D; }
-.decals { position: absolute; left: 16px; right: 16px; top: 482px; flex-wrap: wrap; justify-content: space-between; }
-.decal { width: 78px; padding: 8px 6px; margin-bottom: 10px; align-items: center; border-radius: 24px; }
-.decal.on { border-width: 3px; border-color: #3FAE5A; padding: 5px 3px; }
-.decal .tint { width: 50px; height: 50px; border-radius: 16px; margin-bottom: 4px; }
-.decalname { font-size: 11px; color: #2A1E3D; margin-bottom: 2px; }
-.decalprice { align-items: center; }
-.decalprice .coin { margin-right: 4px; }
-.decalfoot { font-size: 11px; color: #6B6380; -unity-text-align: middle-center; white-space: normal; }
-.decalfoot.dark { color: #2A1E3D; }
-.decalfoot.ok { color: #3FAE5A; }
-.decalfoot.prize { color: #3A6BE0; }
+.stage { position: absolute; left: 0; right: 0; top: 168px; height: 196px; }
 
 /* Festival */
 .banner { position: absolute; left: 16px; right: 16px; top: 112px; height: 172px; background-color: #4A93FF; overflow: hidden; padding: 18px; border-bottom-width: 0; }
@@ -351,6 +387,9 @@
 .twist { margin-top: 16px; padding: 14px; border-radius: 20px; background-color: #E9F2FD; }
 .twistart { width: 82px; height: 70px; margin-right: 14px; flex-shrink: 0; align-items: center; justify-content: center; }
 .twisttruck { position: absolute; left: 0; top: 0; width: 82px; height: 70px; background-size: contain; -unity-background-image-tint-color: #DCE3EE; }
+.twistshackle { position: absolute; left: 47px; top: 6px; width: 22px; height: 24px; border-width: 5px; border-bottom-width: 0; border-color: #C9CED8; border-top-left-radius: 11px; border-top-right-radius: 11px; }
+.twistlock { position: absolute; left: 40px; top: 24px; width: 36px; height: 30px; border-radius: 7px; background-color: #FFC93C; border-width: 2px; border-color: #2A1E3D; align-items: center; justify-content: center; }
+.twisthole { width: 7px; height: 12px; border-radius: 3px; background-color: #2A1E3D; }
 .twistveil { position: absolute; left: 4px; right: 4px; top: 6px; bottom: 10px; border-radius: 12px; background-color: rgba(255, 255, 255, 0.7); }
 .twistnum { width: 32px; height: 32px; border-radius: 16px; background-color: #2A1E3D; color: #FFFFFF; font-size: 18px; -unity-text-align: middle-center; -unity-font: resource("Fonts/Fredoka-Bold"); }
 .twisttitle { font-size: 19px; color: #2A1E3D; }
@@ -373,8 +412,12 @@
 .logo { font-size: 64px; }
 .tagline { font-size: 14px; color: #5B7FA6; margin-top: 6px; }
 .dark .tagline, .dark .loadtext { color: #C9C3EE; }
-.splashisle { position: absolute; left: 35px; top: 330px; width: 320px; height: 282px; background-size: contain; }
-.loadbox { position: absolute; left: 70px; right: 70px; top: 740px; align-items: center; }
+.splashisle { position: absolute; left: -24px; top: 229px; width: 437px; height: 512px; background-size: contain; }
+.splashlogo { position: absolute; left: 85px; top: 59px; width: 221px; height: 191px; background-size: contain; }
+.ridge { position: absolute; left: 0; top: 0; width: 390px; height: 844px; }
+.splash .loadtrack { background-color: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.18); }
+.splash .loadfill { background-color: #F57A45; }
+.loadbox { position: absolute; left: 70px; right: 70px; top: 770px; align-items: center; }
 .loadtrack { align-self: stretch; height: 12px; border-radius: 6px; background-color: #FFFFFF; border-width: 2px; border-color: #DCE6F2; overflow: hidden; }
 .loadfill { height: 100%; width: 0; background-color: #E8532A; }
 .loadtext { font-size: 12px; color: #5B7FA6; margin-top: 8px; }
@@ -414,7 +457,7 @@
 .losefoot { margin-top: 10px; font-size: 12px; color: #8A82A0; -unity-text-align: middle-center; }
 .endbtns { position: absolute; left: 19px; right: 19px; top: 560px; }
 .endbtns2 { margin: 12px -5px 0 -5px; }
-.softbtn { flex-grow: 1; flex-basis: 0; margin: 0 5px; height: 56px; border-radius: 20px; background-color: #FFFFFF; justify-content: center; }
+.softbtn { flex-grow: 1; flex-basis: 0; margin: 0 5px; height: 56px; border-radius: 20px; background-color: #FFFFFF; justify-content: center; border-bottom-width: 4px; border-color: #DCD6E8; }
 .softbtn.grey { background-color: #F3F1F7; }
 .softicon { width: 18px; height: 18px; margin-right: 8px; -unity-background-image-tint-color: #2A1E3D; }
 .softtext { font-size: 16px; color: #2A1E3D; }
@@ -456,6 +499,7 @@
 .notecal { width: 20px; height: 20px; margin-right: 8px; -unity-background-image-tint-color: #6B6380; flex-shrink: 0; }
 .notetext { font-size: 13px; color: #6B6380; white-space: normal; flex-shrink: 1; }
 .tilecrate { width: 40px; height: 40px; background-size: contain; }
+.prizecard .tilecrate { width: 64px; height: 64px; }
 
 /* Mystery crate reveal (canvas GCrate) */
 .crateview { background-color: #2E2252; background-image: resource("UI/crate_glow"); background-size: 100% 100%; }
@@ -500,3 +544,53 @@
 .adtext { font-size: 16px; color: #2A1E3D; }
 .adcoin { width: 18px; height: 18px; margin: 0 6px; }
 .adnote { font-size: 12px; color: #8A82A0; margin-left: 6px; }
+
+/* Clean chain (canvas 65): under the top bar */
+.chainchip { position: absolute; top: 52px; left: 50%; translate: -50% 0; height: 46px; padding: 0 10px 0 5px; border-radius: 23px; background-color: #FFFFFF; align-items: center; border-bottom-width: 3px; border-color: rgba(42, 30, 61, 0.15); }
+.chainflame { width: 36px; height: 36px; border-radius: 18px; background-color: #E8532A; border-bottom-width: 3px; border-color: #B33A18; align-items: center; justify-content: center; }
+.chainnum { -unity-font: resource("Fonts/Fredoka-Bold"); font-size: 18px; color: #FFFFFF; -unity-text-align: middle-center; }
+.chaincol { margin-left: 8px; flex-shrink: 0; }
+.chainlbl { font-size: 9.5px; letter-spacing: 1.2px; white-space: nowrap; flex-shrink: 0; }
+.chainsegs { margin-top: 12px; }
+.cseg { width: 16px; height: 8px; border-radius: 4px; background-color: #ECE8F2; margin-right: 3px; }
+.cseg.on { background-color: #F08A3E; }
+.cmark { position: absolute; top: -13px; left: 2.5px; width: 11px; height: 11px; border-radius: 6px; border-width: 2px; border-color: #FFFFFF; }
+.cmark.bronze { background-color: #D08A4A; } .cmark.silver { background-color: #B9C3D0; } .cmark.gold { background-color: #FFC93C; }
+.chainmult { -unity-font: resource("Fonts/Fredoka-Bold"); font-size: 16px; color: #2A1E3D; background-color: #FFF6DA; border-radius: 10px; padding: 2px 8px; margin-left: 8px; border-bottom-width: 2px; border-color: #F0D79A; }
+
+/* Win: chain medals and the gold trail (canvas 67) */
+.dishrow { align-items: flex-end; top: 214px; }
+.medalcol { align-items: center; margin: 0 7px; }
+.medal { width: 56px; height: 56px; border-radius: 28px; border-width: 3px; border-color: #FFFFFF; background-color: #E7E3EE; align-items: center; justify-content: center; }
+.medal.gold { width: 70px; height: 70px; border-radius: 35px; }
+.medal.on.bronze { background-color: #D08A4A; } .medal.on.silver { background-color: #BCC7D4; } .medal.on.gold { background-color: #FFC93C; border-color: #FFF1C2; }
+.medalnum { -unity-font: resource("Fonts/Fredoka-Bold"); font-size: 22px; color: #B5ADC4; -unity-text-align: middle-center; }
+.medal.on .medalnum { color: #FFFFFF; }
+.medalname { font-size: 11px; color: #5B7FA6; -unity-font-style: bold; margin-top: 4px; }
+.medalname.new { color: #E8532A; }
+.dark .medalname { color: #C9C3EE; }
+.goldcard { position: absolute; left: 24px; right: 24px; top: 548px; height: 80px; border-radius: 22px; background-color: #4A3410; border-bottom-width: 5px; border-color: #2A1E08; align-items: center; padding: 0 12px 0 5px; overflow: hidden; }
+.goldart { width: 124px; height: 70px; border-radius: 16px; margin-right: 10px; }
+.goldname { -unity-font: resource("Fonts/Fredoka-Bold"); font-size: 19px; color: #FFFFFF; }
+.goldsub { font-size: 11.5px; color: #F3DDA8; }
+
+/* Shop: gift coins, trails and the trail preview sheet (canvas 66, 68) */
+.giftrays { position: absolute; right: -80px; top: -95px; width: 320px; height: 320px; background-size: contain; opacity: 0.9; }
+.giftart { right: 6px; top: 10px; width: 150px; height: 120px; }
+.trailhead { height: 80px; background-color: #EFE8FB; overflow: hidden; justify-content: flex-start; }
+.trailart { position: absolute; left: -12px; top: -2px; width: 150px; height: 84px; }
+.playchip { position: absolute; right: 6px; top: 6px; width: 24px; height: 24px; border-radius: 12px; background-color: #FFFFFF; border-bottom-width: 2px; border-color: #E4DDEF; align-items: center; justify-content: center; }
+.playchipicon { width: 10px; height: 10px; -unity-background-image-tint-color: #7A4AE0; }
+.tperk { font-size: 10px; color: #6B6380; -unity-text-align: middle-center; white-space: normal; margin: 3px 7px 7px 7px; -unity-font-style: bold; }
+.trailsheet { min-height: 560px; }
+.trailtitle { font-size: 32px; }
+.trailchip { height: 22px; padding: 0 9px; border-radius: 11px; background-color: #F1EAFE; color: #7A4AE0; font-size: 11px; -unity-font-style: bold; -unity-text-align: middle-center; margin-left: 10px; align-self: center; }
+.trailstage { height: 200px; border-radius: 20px; margin-top: 12px; border-width: 3px; border-color: #FFFFFF; border-bottom-width: 4px; border-bottom-color: #E4DDEF; background-size: cover; }
+.trow { align-items: center; margin-top: 11px; }
+.tbadge { width: 34px; height: 34px; border-radius: 12px; background-color: #FFF1E3; align-items: center; justify-content: center; margin-right: 11px; flex-shrink: 0; }
+.tbadgetext { -unity-font: resource("Fonts/Fredoka-Bold"); font-size: 15px; color: #E8532A; }
+.trowtext { font-size: 13px; color: #6B6380; white-space: normal; flex-shrink: 1; flex-grow: 1; }
+.tacts { margin-top: 18px; }
+.tacts > .sbtn { flex-grow: 1; flex-basis: 0; width: auto; height: 50px; margin: 0 5px; font-size: 15px; border-radius: 16px; }
+
+.settag { align-self: flex-start; margin-top: 2px; padding: 1px 6px; border-radius: 6px; background-color: #EDE5FF; color: #6A3FD8; font-size: 12px; -unity-font-style: bold; }

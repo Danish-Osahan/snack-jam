@@ -8,7 +8,7 @@ using UnityEngine;
 /// </summary>
 public class ModelLook : AssetPostprocessor
 {
-    public override uint GetVersion() => 5;
+    public override uint GetVersion() => 7;
 
     void OnPostprocessModel(GameObject model)
     {
@@ -28,10 +28,10 @@ public class ModelLook : AssetPostprocessor
         var metal = n.StartsWith("Chrome") || n.StartsWith("Steel") || n.StartsWith("Iron") || n.StartsWith("Brass");
         m.SetFloat("_Smoothness", metal ? 0.55f : n.StartsWith("Glass") || n.StartsWith("Eye") || n.StartsWith("Pupil") ? 0.7f : 0.2f);
         m.SetFloat("_Metallic", metal ? 0.5f : 0f);
-        var glow = n.StartsWith("Bulb") || n.Contains("Glow") || n.StartsWith("Ember") || n.StartsWith("Sign_");
+        var glow = n.StartsWith("Bulb") || n.Contains("Glow") || n.StartsWith("Ember") || n.StartsWith("Sign_") || n.StartsWith("NeonCyan") || n.StartsWith("NeonPink");
         if (!glow) return;
         m.EnableKeyword("_EMISSION");
         m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
-        m.SetColor("_EmissionColor", m.color.linear * (n.StartsWith("Sign_") ? 0.8f : 4f));
+        m.SetColor("_EmissionColor", m.color.linear * (n.StartsWith("Sign_") ? 0.8f : n.StartsWith("Neon") ? 1.4f : 4f)); // neon keeps its hue under bloom
     }
 }

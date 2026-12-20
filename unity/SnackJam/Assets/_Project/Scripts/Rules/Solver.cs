@@ -52,6 +52,55 @@ namespace SnackJam.Rules
             return Visit(start.Clone(), crowd) ? path : null;
         }
 
+        /// <summary>
+        /// The longest clean chain found in any winning line (canvas 65): matched serves in a row by trucks that never
+        /// waited full on a tray. A wrong serve or a truck left waiting breaks it. Searches until the node budget runs
+        /// out, so this is the best found, a floor on the true best.
+        /// </summary>
+        public static int BestChain(GameController start, CrowdState crowd, int maxNodes = 50_000)
+        {
+            var seen = new HashSet<string>();
+            var nodes = 0;
+            var best = 0;
+
+            void Visit(GameController c, CrowdState cs, int chain, int top, HashSet<string> waited)
+            {
+                if (c.Phase == Phase.Won) { best = System.Math.Max(best, top); return; }
+                if (c.Phase == Phase.Lost || ++nodes > maxNodes || top + c.Trucks.Count(t => !t.Departed) <= best) return;
+                if (!seen.Add($"{c.StateKey()}|{chain}|{top}")) return;
+                var moves = c.LegalTaps().Select(id =>
+                {
+                    var next = c.Clone();
+                    var events = next.TapTruck(id).Events;
+                    var state = cs;
+                    int ch = chain, tp = top, score = 0;
+                    foreach (var e in events)
+                    {
+                        if (e.Type != GameEventType.Depart) continue;
+                        var r = Crowd.Serve(state, c.Truck(e.TruckId).Color);
+                        state = r.state;
+                        score += r.result.Match ? 1 : -1;
+                        if (!r.result.Match) ch = 0;
+                        else if (!waited.Contains(e.TruckId)) tp = System.Math.Max(tp, ++ch);
+                    }
+                    var w = waited;
+                    foreach (var t in next.Trucks)
+                        if (t.BayIndex != null && !t.Departed && t.Filled >= t.Capacity && !w.Contains(t.Id))
+                        {
+                            if (w == waited) w = new HashSet<string>(waited);
+                            w.Add(t.Id);
+                            ch = 0;
+                            score -= 2;
+                        }
+                    return (next, state, ch, tp, w, score);
+                }).OrderByDescending(m => m.score).ToList();
+                foreach (var m in moves) Visit(m.next, m.state, m.ch, m.tp, m.w);
+            }
+
+            Visit(start.Clone(), crowd, 0, 0, new HashSet<string>());
+            return best;
+        }
+
         /// <summary>Tips a tap line would earn from here.</summary>
         public static int LineTips(GameController start, CrowdState crowd, IEnumerable<string> taps)
         {

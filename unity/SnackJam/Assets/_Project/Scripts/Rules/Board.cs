@@ -11,9 +11,11 @@ namespace SnackJam.Rules
             public string Id;
             public int X, Y, Length, Frozen;
             public Facing Facing;
+            /// <summary>Id of the truck carrying this one's key, or null.</summary>
+            public string Key;
         }
 
-        public enum Block { None, Blocked, Frozen, Flooded, Gated }
+        public enum Block { None, Blocked, Frozen, Flooded, Gated, Locked }
 
         public readonly int Width, Height;
         readonly HashSet<(int, int)> blockers;
@@ -33,7 +35,7 @@ namespace SnackJam.Rules
             Height = height;
             if (tideRows > 0 && tidePeriod > 0) (this.tideRows, this.tidePeriod) = (tideRows, tidePeriod);
             this.blockers = new HashSet<(int, int)>(blockers.Select(b => (b.X, b.Y)));
-            this.trucks = trucks.Select(t => new Body { Id = t.Id, X = t.X, Y = t.Y, Length = t.Length, Frozen = t.Frozen, Facing = t.Facing }).ToList();
+            this.trucks = trucks.Select(t => new Body { Id = t.Id, X = t.X, Y = t.Y, Length = t.Length, Frozen = t.Frozen, Facing = t.Facing, Key = t.LockedBy > 0 ? $"truck-{t.LockedBy - 1}" : null }).ToList();
         }
 
         ParkingGrid(ParkingGrid o)
@@ -82,6 +84,7 @@ namespace SnackJam.Rules
             var t = trucks.Find(b => b.Id == id);
             if (t == null) return Block.Blocked;
             if (t.Frozen > Exits) return Block.Frozen;
+            if (t.Key != null && trucks.Exists(b => b.Id == t.Key)) return Block.Locked;
             if (Cells(t.X, t.Y, t.Facing, t.Length).Any(c => IsFlooded(c.x, c.y))) return Block.Flooded;
             var (dx, dy) = Delta(t.Facing);
             for (int x = t.X + dx, y = t.Y + dy; x >= 0 && y >= 0 && x < Width && y < Height; x += dx, y += dy)

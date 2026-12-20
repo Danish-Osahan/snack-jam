@@ -27,6 +27,8 @@ namespace SnackJam.Game
         public readonly List<Transform> Stands = new();
         public readonly List<Transform> Trays = new();
         public readonly float LotTop, LotBottom, TrayZ, StandZ, CrowdZ, ViewWidth;
+        /// <summary>How far the queue and customers sit below their design spot, into the empty band above the tools.</summary>
+        public const float CrowdDrop = 0.7f;
         /// <summary>World size of one lot cell. Small lots get big cells, big lots shrink to fit the screen.</summary>
         public readonly float S;
         /// <summary>Centre line of the ring road: x = ±RingX, z = ±RingZ.</summary>
@@ -41,6 +43,10 @@ namespace SnackJam.Game
         public readonly Dictionary<string, GameObject> Tarps = new();
         /// <summary>The truck model's own renderers (body and roof dish), hidden while a tarp covers it.</summary>
         public readonly Dictionary<string, Renderer[]> Bodies = new();
+        /// <summary>Canyon padlocks on locked trucks, and the keys floating over the trucks that open them, by truck id.</summary>
+        public readonly Dictionary<string, GameObject> Locks = new(), Keys = new();
+        /// <summary>Key and padlock colours: the n-th locked truck in the level and its key share colour n.</summary>
+        static readonly Color32[] LockColors = { new(0xFF, 0xC9, 0x3C, 255), new(0x3E, 0xC1, 0xD3, 255), new(0xFF, 0x6F, 0xA8, 255) };
         /// <summary>Park barriers: the arm (pivot at the post) by cell; it swings up when the gate opens.</summary>
         public readonly Dictionary<(int x, int y), Transform> Gates = new();
         Transform water;
@@ -89,6 +95,16 @@ namespace SnackJam.Game
                 Landmark = "fountain", Second = "planter", Outfit = "", Vehicle = "tuktuk", Kitchen = "park",
                 Props = new[] { "pine", "umbrella_yellow", "pine", "umbrella_red" },
             },
+            World.Canyon => new Look
+            {
+                World = w, Day = true,
+                // Canyon island (island.py desert): warm sand ground, terracotta paving, cactus and banded red rock.
+                Sky = new(0xFF, 0xDD, 0xB8, 255), Ground = new(0xEB, 0xC0, 0x85, 255), Road = new(0xA8, 0x6A, 0x48, 255),
+                Pave = new(0xD9, 0x9A, 0x66, 255), Paint = new(0xFF, 0xF3, 0xDF, 255), Kerb = new(0xE2, 0xB4, 0x7A, 255),
+                Dash = new(0xFF, 0xF3, 0xDF, 255),
+                Landmark = "cactus", Second = "rock_red", Outfit = "_beach", Kitchen = "canyon", Vehicle = "jeep",
+                Props = new[] { "cactus", "palm", "rock_red", "cactus" },
+            },
             _ => new Look
             {
                 World = w,
@@ -119,11 +135,11 @@ namespace SnackJam.Game
             LotBottom = -LotTop;
             TrayZ = LotTop + 2.5f; // room for the ring road between lot and the (long) trays
             StandZ = TrayZ + 2.1f; // a little air between trays and stands: kitchen, trays and lot read as three bands
-            CrowdZ = LotBottom - Ring - 2.0f; // below the ring road, bubbles clear of the bottom row
+            CrowdZ = LotBottom - Ring - 2.0f - CrowdDrop; // below the ring road, bubbles clear of the bottom row, dropped into the space above the tools
             var standsW = stands.Count * StandGap;
-            ViewWidth = Mathf.Max(DesignWidth, level.GridWidth * S + 2.1f, standsW + 1.7f); // lot + ring road both sides
+            ViewWidth = Mathf.Max(DesignWidth, level.GridWidth * S + 3.6f, standsW + 1.7f); // lot + ring road both sides + ground past it, near corners included
             // The design picture spans stalls (StandZ + 2.3) to just under the queue (CrowdZ - 0.9).
-            Focus = new Vector3(0, 0, (StandZ + 2.3f + CrowdZ - 0.9f) / 2);
+            Focus = new Vector3(0, 0, (StandZ + 2.3f + CrowdZ + CrowdDrop - 0.9f) / 2); // framing ignores the drop: the board stays put
 
             Set(standsW);
             Lot();
@@ -351,7 +367,7 @@ namespace SnackJam.Game
             col.center = new Vector3(0, 0.45f, -(t.Length - 1) / 2f);
             col.size = new Vector3(0.9f, 0.9f, 0.9f + (t.Length - 1));
             Trucks[id] = go.transform;
-            Decal(go, Rewards.On(t.Color.Name()), model);
+            Style(go, Rewards.Worn, model);
             go.AddComponent<Exhaust>().Length = t.Length;
             // Soft contact shadow: grounds the truck the way ambient occlusion does in the renders.
             var blob = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -425,6 +441,31 @@ namespace SnackJam.Game
                     Part(tarp.transform, PrimitiveType.Sphere, new Vector3(sx, 0.13f, z), new Vector3(0.12f, 0.26f, 0.26f), new Color32(0x26, 0x24, 0x2C, 255), 0.4f);
                 foreach (var r in Bodies[id]) r.enabled = false;
                 Tarps[id] = tarp;
+            }
+            var index = int.Parse(id.Substring(id.LastIndexOf('-') + 1));
+            var locked = level.Trucks.Where(o => o.LockedBy > 0).ToList();
+            if (t.LockedBy > 0)
+            {
+                // A big padlock standing on the roof, facing the camera, in its key's colour.
+                var c = LockColors[locked.IndexOf(t) % LockColors.Length];
+                var lk = new GameObject("Padlock").transform;
+                lk.SetParent(go.transform, false);
+                lk.localPosition = new Vector3(0, 1.0f, -(t.Length - 1) / 2f);
+                                lk.localScale = Vector3.one * 1.5f;
+                Tint(Spawn("padlock", lk), c);
+                Locks[id] = lk.gameObject;
+            }
+            var opens = locked.FindIndex(o => o.LockedBy == index + 1);
+            if (opens >= 0)
+            {
+                // The key it carries floats over the roof, turning, in the colour of the padlock it opens.
+                var c = LockColors[opens % LockColors.Length];
+                var key = new GameObject("Key").transform;
+                key.SetParent(go.transform, false);
+                key.localPosition = new Vector3(0, 1.5f, -(t.Length - 1) / 2f);
+                key.localScale = Vector3.one * 1.3f;
+                Tint(Spawn("lockkey", key), c);
+                Keys[id] = key.gameObject;
             }
         }
 
@@ -676,69 +717,28 @@ namespace SnackJam.Game
             return contact;
         }
 
-        static readonly Dictionary<string, Material> DecalMats = new();
-
         /// <summary>
-        /// Each vehicle's side decal plate (Blender y, z, outer x; mirrors plate() in art/blender/rewards.py). Blender y is Unity -z.
+        /// The fleet's style kit (art/blender/liveries.py) on a truck, in the truck's own space. Only the Night Market's food
+        /// trucks have kits so far; other vehicles and Classic wear none.
         /// </summary>
-        static (float y, float z, float x, float size) Plate(string model)
+        public static void Style(GameObject truck, string style, string model)
         {
-            var kind = model.Split('_')[0];
-            var cells = model.EndsWith("_xl") ? 3 : model.EndsWith("_long") ? 2 : 1;
-            const float front = -0.45f;
-            return kind switch
-            {
-                "snowcat" => (front + 0.18f, 0.53f, 0.425f, 0.18f),
-                "surfvan" => (cells == 3 ? 0.375f : (cells - 1) / 2f, 0.33f, 0.445f, 0.13f),
-                "tuktuk" => ((front + 0.12f + (cells > 1 ? front + 0.55f : 0.45f) - 0.08f) / 2, 0.42f, 0.36f, 0.18f),
-                _ => (-0.28f, 0.5f, 0.445f, 0.18f),
-            };
+            var old = truck.transform.Find("Kit");
+            if (old) Object.Destroy(old.gameObject);
+            if (style == "classic" || !model.StartsWith("truck_")) return;
+            var kit = Spawn($"kit_{style}" + (model.EndsWith("_xl") ? "_xl" : model.EndsWith("_long") ? "_long" : ""), truck.transform);
+            kit.name = "Kit";
+            foreach (var t in kit.GetComponentsInChildren<Transform>()) t.gameObject.layer = truck.layer;
         }
 
-        /// <summary>
-        /// The decal a truck wears: its UI icon on quads, on the side plates and the back wall, white (gold for Star and
-        /// Crown), unlit like the contact shadow.
-        /// </summary>
-        public static void Decal(GameObject truck, string decal, string model)
+        /// <summary>Colours a model's white "Tint" parts (padlock body, key).</summary>
+        static void Tint(GameObject go, Color c)
         {
-            foreach (var old in truck.GetComponentsInChildren<Transform>().Where(t => t.name == "Decal").ToList()) Object.Destroy(old.gameObject);
-            if (decal is null or "None") return;
-            var icon = Rewards.Decals.FirstOrDefault(d => d.name == decal).icon;
-            if (icon == null) return;
-            if (!DecalMats.TryGetValue(icon, out var m))
+            foreach (var r in go.GetComponentsInChildren<Renderer>())
             {
-                var c = decal is "Star" or "Crown" ? new Color32(0xFF, 0xC9, 0x3C, 255) : new Color32(0xF2, 0xF2, 0xF2, 255);
-                DecalMats[icon] = m = new Material(Shader.Find("Sprites/Default")) { mainTexture = Resources.Load<Texture2D>($"UI/icon_{icon}"), color = c };
+                var ms = r.materials;
+                foreach (var m in ms) if (m.name.StartsWith("Tint")) m.color = c;
             }
-            var back = 0f; // the back wall: the body's furthest point behind the origin, in the truck's own space
-            foreach (var f in truck.GetComponentsInChildren<MeshFilter>())
-            {
-                var b = f.sharedMesh.bounds;
-                for (var i = 0; i < 8; i++)
-                {
-                    var p = new Vector3((i & 1) == 0 ? b.min.x : b.max.x, (i & 2) == 0 ? b.min.y : b.max.y, (i & 4) == 0 ? b.min.z : b.max.z);
-                    back = Mathf.Min(back, truck.transform.InverseTransformPoint(f.transform.TransformPoint(p)).z);
-                }
-            }
-            void Quad(Vector3 at, float yaw, float size)
-            {
-                var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                q.name = "Decal";
-                Kill(q.GetComponent<Collider>());
-                q.layer = truck.layer;
-                q.transform.SetParent(truck.transform, false);
-                q.transform.SetLocalPositionAndRotation(at, Quaternion.Euler(0, yaw, 0));
-                q.transform.localScale = Vector3.one * size;
-                var r = q.GetComponent<Renderer>();
-                r.sharedMaterial = m;
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            }
-            // The back wall (a quad faces -z: seen from behind). A tuk-tuk's is its cart's; a lone tuk-tuk has an open back.
-            if (!model.StartsWith("tuktuk_")) Quad(new Vector3(0, 0.6f, back - 0.004f), 0, 0.32f);
-            else if (model.Contains("_long") || model.Contains("_xl")) Quad(new Vector3(0, 0.5f, back - 0.004f), 0, 0.26f);
-            var side = Plate(model);
-            Quad(new Vector3(side.x + 0.004f, side.z, -side.y), -90, side.size); // faces +x
-            Quad(new Vector3(-side.x - 0.004f, side.z, -side.y), 90, side.size);
         }
 
         public static GameObject Spawn(string model, Transform parent)
@@ -814,29 +814,53 @@ namespace SnackJam.Game
         static Runner runner;
 
         /// <summary>Starts a puff on a runner that outlives whatever emitted it, so no puff is ever left frozen.</summary>
-        public static void Emit(Vector3 at, Vector3 drift, float size, Color32 color, float life)
+        public static void Emit(Vector3 at, Vector3 drift, float size, Color32 color, float life) =>
+            Run().StartCoroutine(Puff(at, drift, size, color, life));
+
+        static Runner Run()
         {
-            if (runner == null)
-            {
-                var go = new GameObject("Fx");
-                Object.DontDestroyOnLoad(go);
-                runner = go.AddComponent<Runner>();
-            }
-            runner.StartCoroutine(Puff(at, drift, size, color, life));
+            if (runner != null) return runner;
+            var go = new GameObject("Fx");
+            Object.DontDestroyOnLoad(go);
+            return runner = go.AddComponent<Runner>();
         }
 
-        static IEnumerator Puff(Vector3 at, Vector3 drift, float size, Color32 color, float life)
+        static IEnumerator Puff(Vector3 at, Vector3 drift, float size, Color32 color, float life) =>
+            Fly(PrimitiveType.Sphere, null, at, drift, Vector3.one * size, color, life, 0, 0.15f, false, false, true);
+
+        /// <summary>
+        /// A trail bit: a shape (primitive, or mesh) thrown along drift, on layer. Tumble spins it; arc lets it rise
+        /// and fall like popcorn. Puffs grow as they go; bits pop in and shrink away.
+        /// </summary>
+        public static void Bit(PrimitiveType shape, Mesh mesh, Vector3 at, Vector3 drift, Vector3 size, Color32 color, float life,
+            int layer, float glow, bool tumble, bool arc = false)
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Run().StartCoroutine(Fly(shape, mesh, at, drift, size, color, life, layer, glow, tumble, arc, false));
+        }
+
+        static IEnumerator Fly(PrimitiveType shape, Mesh mesh, Vector3 at, Vector3 drift, Vector3 size, Color32 color, float life,
+            int layer, float glow, bool tumble, bool arc, bool puff)
+        {
+            var go = GameObject.CreatePrimitive(shape);
             BoardView.Kill(go.GetComponent<Collider>());
+            if (mesh != null) go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            go.layer = layer;
             go.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            BoardView.Paint(go, color, 0.4f, 0.15f);
+            BoardView.Paint(go, color, 0.4f, glow);
             var t = go.transform;
+            var spin = tumble ? Random.rotationUniform : Quaternion.identity;
+            var axis = Random.onUnitSphere;
+            if (!tumble && mesh == null && !puff) t.rotation = Quaternion.LookRotation(drift.sqrMagnitude > 0 ? drift : Vector3.forward);
             for (float e = 0; e < life && t != null; e += Time.deltaTime)
             {
                 var k = e / life;
-                t.position = at + drift * (1 - (1 - k) * (1 - k));
-                t.localScale = Vector3.one * size * Mathf.Sin(Mathf.Min(1, k * 2.5f) * Mathf.PI / 2) * (1 - k * k) * (0.7f + k);
+                var p = at + drift * (1 - (1 - k) * (1 - k));
+                if (arc) p += Vector3.down * (k * k * drift.magnitude * 0.9f); // up, then back down
+                t.position = p;
+                var grow = puff ? Mathf.Sin(Mathf.Min(1, k * 2.5f) * Mathf.PI / 2) * (1 - k * k) * (0.7f + k)
+                    : Mathf.Min(1, k * 8) * (1 - k * k * k);
+                t.localScale = size * grow;
+                if (tumble) t.rotation = Quaternion.AngleAxis(e * 360, axis) * spin;
                 yield return null;
             }
             if (go != null) Object.Destroy(go);

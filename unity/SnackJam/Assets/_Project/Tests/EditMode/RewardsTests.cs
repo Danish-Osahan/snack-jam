@@ -11,9 +11,9 @@ namespace SnackJam.Tests
     {
         static readonly string[] Keys = new[]
         {
-            Rewards.DayKey, Rewards.LastKey, Rewards.CratesKey, Rewards.OpenedKey,
+            Rewards.DayKey, Rewards.LastKey, Rewards.GiftKey, Rewards.GiftDayKey, Rewards.CratesKey, Rewards.OpenedKey,
             Wallet.CoinsKey, Wallet.KeyOf(Wallet.Item.Hint), Wallet.KeyOf(Wallet.Item.Tray),
-        }.Concat(Rewards.Decals.Select(d => Rewards.DecalKey(d.name))).Append(Rewards.OnKey("red")).ToArray();
+        }.Concat(Rewards.Styles.SelectMany(d => new[] { Rewards.StyleKey(d.id), Rewards.ProgressKey(d.id) })).Append(Rewards.WornKey).ToArray();
         readonly Dictionary<string, (bool has, int i, string s)> saved = new();
         static readonly DateTime Mon = new(2026, 12, 14);
 
@@ -30,7 +30,7 @@ namespace SnackJam.Tests
             {
                 PlayerPrefs.DeleteKey(k);
                 if (!v.has) continue;
-                if (k == Rewards.LastKey || k == Rewards.OnKey("red")) PlayerPrefs.SetString(k, v.s); else PlayerPrefs.SetInt(k, v.i);
+                if (k == Rewards.LastKey || k == Rewards.GiftDayKey || k == Rewards.WornKey) PlayerPrefs.SetString(k, v.s); else PlayerPrefs.SetInt(k, v.i);
             }
         }
 
@@ -77,28 +77,50 @@ namespace SnackJam.Tests
         }
 
         [Test]
-        public void CratesHoldEveryKindAndNeverADecalYouOwn()
+        public void CratesHoldEveryKindAndNeverAPartOfAnOwnedStyle()
         {
             var kinds = Enumerable.Range(0, 200).Select(Rewards.Draw).ToList();
-            foreach (var k in new[] { Rewards.Kind.Coins, Rewards.Kind.Hint, Rewards.Kind.Tray, Rewards.Kind.Decal })
+            foreach (var k in new[] { Rewards.Kind.Coins, Rewards.Kind.Hint, Rewards.Kind.Tray, Rewards.Kind.Part })
                 Assert.That(kinds.Any(p => p.Kind == k), $"no {k} in 200 crates");
-            foreach (var d in Rewards.Decals) PlayerPrefs.SetInt(Rewards.DecalKey(d.name), 1);
-            Assert.That(Enumerable.Range(0, 200).Select(Rewards.Draw).Any(p => p.Kind == Rewards.Kind.Decal), Is.False);
+            foreach (var d in Rewards.Styles) PlayerPrefs.SetInt(Rewards.StyleKey(d.id), 1);
+            Assert.That(Enumerable.Range(0, 200).Select(Rewards.Draw).Any(p => p.Kind == Rewards.Kind.Part), Is.False);
         }
 
         [Test]
-        public void ADecalIsBoughtOnceWithCoinsThenWornByOneTruck()
+        public void AStyleIsBoughtOrEarnedOnceThenTheWholeFleetWearsIt()
         {
-            Wallet.Earn(250);
-            Assert.That(Rewards.Put("red", "Stripes"), Is.False); // not owned yet
-            Assert.That(Rewards.BuyDecal("Stripes"), Is.True);
-            Assert.That(Wallet.Coins, Is.EqualTo(50));
-            Assert.That(Rewards.BuyDecal("Stripes"), Is.False); // owned
-            Assert.That(Rewards.BuyDecal("Flame"), Is.False); // 350, can't afford
-            Assert.That(Rewards.BuyDecal("Crown"), Is.False); // a prize, never sold
-            Assert.That(Rewards.Put("red", "Stripes"), Is.True);
-            Assert.That(Rewards.On("red"), Is.EqualTo("Stripes"));
-            Assert.That(Rewards.On("green"), Is.EqualTo("None"));
+            Assert.That(Rewards.Worn, Is.EqualTo("classic"));
+            Assert.That(Rewards.Wear("neon"), Is.False); // not owned yet
+            Wallet.Earn(1300);
+            Assert.That(Rewards.BuyStyle("lantern"), Is.False); // 1,800, can't afford
+            Assert.That(Rewards.BuyStyle("neon"), Is.True);
+            Assert.That(Wallet.Coins, Is.EqualTo(100));
+            Assert.That(Rewards.BuyStyle("neon"), Is.False); // owned
+            Assert.That(Rewards.Wear("neon"), Is.True);
+            Assert.That(Rewards.Worn, Is.EqualTo("neon"));
+            // Retro: three crate parts
+            Assert.That(Rewards.Step("retro"), Is.False);
+            Assert.That(Rewards.Step("retro"), Is.False);
+            Assert.That(Rewards.Step("retro"), Is.True);
+            Assert.That(Rewards.Owns("retro"), Is.True);
+            Assert.That(Rewards.Step("lantern"), Is.False); // coins only
+        }
+
+        [Test]
+        public void ThreeFreeGiftsADay()
+        {
+            for (var i = 0; i < 3; i++) Assert.That(Rewards.Gift(Mon), Is.True);
+            Assert.That(Rewards.Gift(Mon), Is.False);
+            Assert.That(Wallet.Coins, Is.EqualTo(300));
+            Assert.That(Rewards.GiftsLeft(Mon.AddDays(1)), Is.EqualTo(3));
+        }
+
+        [Test]
+        public void TheWholeSetAddsTenPercentToWins()
+        {
+            Assert.That(Rewards.WinCoins(100), Is.EqualTo(100));
+            foreach (var d in Rewards.Styles) PlayerPrefs.SetInt(Rewards.StyleKey(d.id), 1);
+            Assert.That(Rewards.WinCoins(100), Is.EqualTo(110));
         }
     }
 }

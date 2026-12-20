@@ -57,6 +57,7 @@ namespace SnackJam.Rules
                 Length = t.Length,
                 Frozen = t.Frozen,
                 Hidden = t.Hidden,
+                LockedBy = t.LockedBy,
             }).ToList();
             c.parking = new ParkingGrid(level.GridWidth, level.GridHeight, level.Blockers, c.trucks, level.TideRows, level.TidePeriod, level.Gates);
             c.bays = new Bays(level.Bays);
@@ -93,6 +94,15 @@ namespace SnackJam.Rules
 
         public bool GateClosed(int x, int y) => parking.GateClosed(x, y);
 
+        /// <summary>Padlocked: its key truck is still on the lot.</summary>
+        public bool IsLocked(string id)
+        {
+            var t = Truck(id);
+            if (t == null || t.LockedBy == 0) return false;
+            var key = Truck($"truck-{t.LockedBy - 1}");
+            return !key.Departed && key.BayIndex == null;
+        }
+
         /// <summary>Truck ids a tap would accept right now.</summary>
         public List<string> LegalTaps() => Phase != Phase.Playing || bays.IsFull ? new List<string>() : parking.Movable();
 
@@ -119,6 +129,7 @@ namespace SnackJam.Rules
             {
                 case ParkingGrid.Block.Blocked: return Fail("path_blocked");
                 case ParkingGrid.Block.Frozen: return Fail("snowed_in");
+                case ParkingGrid.Block.Locked: return Fail("locked");
                 case ParkingGrid.Block.Flooded: return Fail("flooded");
                 case ParkingGrid.Block.Gated: return Fail("gate_closed");
             }

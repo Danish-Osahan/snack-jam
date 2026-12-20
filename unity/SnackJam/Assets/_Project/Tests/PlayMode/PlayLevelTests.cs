@@ -158,41 +158,75 @@ namespace SnackJam.Tests
             game.Hud.Menus.ShowProfile();
             yield return new WaitForSeconds(0.3f);
             yield return Capture(game, "menu_profile");
-            // Daily treats on day 3 and a crate holding Stripes, as on the canvas (GDaily, GCrate); the save is put back.
-            var keys = new[] { Rewards.DayKey, Rewards.CratesKey, Rewards.OpenedKey, Wallet.CoinsKey, Rewards.DecalKey("Stripes") };
+            // Daily treats on day 3 and a crate holding the last Retro Diner part, as on the canvas (GDaily, 64); the save is put back.
+            var keys = new[] { Rewards.DayKey, Rewards.CratesKey, Rewards.OpenedKey, Wallet.CoinsKey, Rewards.StyleKey("retro"), Rewards.ProgressKey("retro") };
             var before = keys.Select(k => (k, PlayerPrefs.HasKey(k), PlayerPrefs.GetInt(k))).ToArray();
             var last = PlayerPrefs.GetString(Rewards.LastKey);
+            var worn = PlayerPrefs.GetString(Rewards.WornKey, "classic");
             PlayerPrefs.SetInt(Rewards.DayKey, 2);
             PlayerPrefs.DeleteKey(Rewards.LastKey);
             game.Hud.Menus.ShowTab("Home");
             game.Hud.Menus.ShowDaily();
             yield return new WaitForSeconds(0.3f);
             yield return Capture(game, "menu_daily");
-            PlayerPrefs.DeleteKey(Rewards.DecalKey("Stripes"));
-            PlayerPrefs.SetInt(Rewards.OpenedKey, Enumerable.Range(0, 1000).First(n => Rewards.Draw(n).Decal == "Stripes"));
+            PlayerPrefs.DeleteKey(Rewards.StyleKey("retro"));
+            PlayerPrefs.SetInt(Rewards.ProgressKey("retro"), 2);
+            PlayerPrefs.SetInt(Rewards.OpenedKey, Enumerable.Range(0, 1000).First(n => Rewards.Draw(n).Style == "retro"));
             PlayerPrefs.SetInt(Rewards.CratesKey, 1);
             var shown = false;
             game.Hud.Menus.ShowCrate(() => shown = true);
-            Assert.IsTrue(Rewards.Owns("Stripes"));
+            Assert.IsTrue(Rewards.Owns("retro"));
             Assert.AreEqual(0, Rewards.Crates);
             yield return new WaitForSeconds(0.3f);
             yield return Capture(game, "menu_crate");
             Assert.IsFalse(shown);
-            game.Hud.Menus.ShowGarage("Stripes"); // "Put it on a truck": the Garage with Stripes picked
+            Rewards.Wear("retro"); // "Put it on my fleet"
+            game.Hud.Menus.ShowGarage("retro");
             yield return new WaitForSeconds(0.4f);
-            yield return Capture(game, "menu_garage_decal");
-            // Every colour wears Stripes: each world's vehicle shows it on its side plates and back wall.
-            var colours = new[] { "red", "blue", "green", "yellow", "purple" };
-            foreach (var c in colours) Rewards.Put(c, "Stripes");
+            yield return Capture(game, "menu_garage_style");
+            // The whole fleet wears each style in the night world (other worlds' vehicles have no kits yet).
             game.Hud.Menus.Hide();
-            foreach (var id in new[] { 3, 11, 21, 31 })
+            foreach (var st in new[] { "neon", "retro", "lantern" })
             {
-                game.Load(id);
+                PlayerPrefs.SetInt(Rewards.StyleKey(st), 1);
+                Rewards.Wear(st);
+                game.Load(3);
                 yield return new WaitForSeconds(0.5f);
-                yield return Capture(game, $"decals_level_{id:00}");
+                yield return Capture(game, $"style_level_{st}");
             }
-            foreach (var c in colours) PlayerPrefs.DeleteKey(Rewards.OnKey(c));
+            PlayerPrefs.DeleteKey(Rewards.StyleKey("neon"));
+            PlayerPrefs.DeleteKey(Rewards.StyleKey("lantern"));
+            PlayerPrefs.SetString(Rewards.WornKey, worn);
             foreach (var (k, had, v) in before) { if (had) PlayerPrefs.SetInt(k, v); else PlayerPrefs.DeleteKey(k); }
+
+            // Trails (canvas 65-68): the Shop's live cards, the preview sheet, then a level played wearing Sprinkles.
+            var tkeys = Trails.All.SelectMany(t => new[] { Trails.OwnKey(t.id), Trails.GoldKey(t.id) }).Append(Trails.BestKey(9)).Append("snackjam.wins").Append(Rewards.CratesKey).ToArray();
+            tkeys = tkeys.Concat(Rewards.Styles.Select(d => Rewards.StyleKey(d.id))).ToArray(); // the whole set: the win shows SET +10%
+            var tbefore = tkeys.Select(k => (k, PlayerPrefs.HasKey(k), PlayerPrefs.GetInt(k))).ToArray();
+            var tworn = PlayerPrefs.GetString(Trails.WornKey, "puffs");
+            game.Hud.Menus.ShowTab("Shop");
+            yield return new WaitForSeconds(1.2f);
+            yield return Capture(game, "menu_shop_trails");
+            game.Hud.Menus.ShowTrail("sprinkles");
+            yield return new WaitForSeconds(1.2f);
+            yield return Capture(game, "menu_trail_sheet");
+            PlayerPrefs.SetInt(Trails.OwnKey("sprinkles"), 1);
+            Trails.Wear("sprinkles");
+            foreach (var d in Rewards.Styles) PlayerPrefs.SetInt(Rewards.StyleKey(d.id), 1);
+            game.Load(9);
+            yield return new WaitForSeconds(0.5f);
+            var path = Solver.Solve(game.Controller, 60_000);
+            var shot = false;
+            foreach (var id in path)
+            {
+                Assert.IsTrue(game.Tap(id).Ok);
+                while (game.Busy) { if (!shot && Object.FindObjectsByType<Trail>(FindObjectsSortMode.None).Any(t => !t.Treadmill)) { yield return new WaitForSeconds(1.1f); yield return Capture(game, "chain_level"); shot = true; } yield return null; }
+            }
+            yield return new WaitForSeconds(1.5f);
+            yield return Capture(game, "chain_won");
+            Debug.Log($"[chain] best {game.BestChain} bonus {game.ChainBonus} gold {game.GoldNew}");
+            PlayerPrefs.SetString(Trails.WornKey, tworn);
+            foreach (var (k, had, v) in tbefore) { if (had) PlayerPrefs.SetInt(k, v); else PlayerPrefs.DeleteKey(k); }
             PlayerPrefs.SetString(Rewards.LastKey, last);
             game.Load(21);
             game.Hud.Menus.ShowIntro();
@@ -282,6 +316,40 @@ namespace SnackJam.Tests
             cam.ResetAspect();
             rt.Release();
             game.Frame();
+        }
+
+        /// <summary>A generated level (after the curated 60) loads in the real scene and plays to a win.</summary>
+        [UnityTest]
+        public IEnumerator PackedLevelPlays()
+        {
+            AudioListener.volume = 0;
+            SceneManager.LoadScene("Main");
+            yield return null;
+            var game = Object.FindFirstObjectByType<SnackJamGame>();
+            yield return null;
+            Time.timeScale = 4;
+            foreach (var id in new[] { 61, 110, 152 })
+            {
+                game.Load(id);
+                yield return new WaitForSeconds(0.3f);
+                yield return Capture(game, $"pack_{id}");
+                var locked = game.Controller.Trucks.FirstOrDefault(t => game.Controller.IsLocked(t.Id));
+                if (id == Generator.CanyonFirst)
+                {
+                    Assert.IsNotNull(locked, "the first Canyon level has a padlock");
+                    Assert.AreEqual("locked", game.Tap(locked.Id).Reason);
+                    yield return new WaitForSeconds(0.15f);
+                    yield return Capture(game, "pack_61_locked");
+                }
+                var line = Solver.Solve(game.Controller, 200_000);
+                Assert.IsNotNull(line, $"level {id} has a solution");
+                foreach (var t in line) { Assert.IsTrue(game.Tap(t).Ok); while (game.Busy) yield return null; }
+                Assert.AreEqual(Phase.Won, game.Controller.Phase, $"level {id} won");
+            }
+            Time.timeScale = 1;
+            game.Hud.Menus.ShowChapter(Generator.CuratedLevels); // City Park done: Red Canyon is next
+            yield return new WaitForSeconds(0.5f);
+            yield return Capture(game, "menu_chapter_canyon");
         }
 
         /// <summary>Every level a few moves in, for a look review (contact sheet: unity/captures/all_NN.png).</summary>

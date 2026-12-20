@@ -47,6 +47,7 @@ namespace SnackJam.Game
             [World.Beach] = new("Beach Boardwalk", "High tide", "beach", "Beach Feast"),
             [World.Snow] = new("Winter Fair", "Snowed-in trucks", "winter", "Snow Feast"),
             [World.Park] = new("City Park", "Barriers", "park", "Park Feast"),
+            [World.Canyon] = new("Red Canyon", "Locked trucks", "desert", "Canyon Feast"),
         };
 
         /// <summary>Home stays out of the way until these levels are beaten.</summary>
@@ -68,7 +69,7 @@ namespace SnackJam.Game
         readonly Label kicker, worldName, segText, crateText, playSub;
         readonly ScrollView journeyList;
         readonly Label journeySub;
-        readonly VisualElement shopFrame, garageFrame, festFrame, profileFrame, splashFrame, chapterFrame, sheet, dailyView, dailySheet, crateView, crateFrame;
+        readonly VisualElement shopFrame, garageFrame, festFrame, profileFrame, splashFrame, chapterFrame, sheet, dailyView, dailySheet, crateView, crateFrame, trailView, trailSheet;
         readonly Label dailyTag;
 
         public bool Owns(VisualElement e) => screens.Contains(e);
@@ -81,9 +82,9 @@ namespace SnackJam.Game
         public Menus(VisualElement root, SnackJamGame game)
         {
             g = game;
-            foreach (var id in Levels.All())
+            for (var id = 1; id <= Levels.Count; id++)
             {
-                var w = Levels.Load(id).World;
+                var w = Levels.WorldOf(id);
                 if (chapters.Count > 0 && chapters[^1].world == w) chapters[^1] = (w, chapters[^1].first, id);
                 else chapters.Add((w, id, id));
             }
@@ -96,14 +97,14 @@ namespace SnackJam.Game
             header = Add(hf, "row header");
             var avatar = Add(header, "round avatar");
             Icon(avatar, "user", "avicon");
-            avatar.RegisterCallback<ClickEvent>(_ => ShowProfile());
+            avatar.OnTap(_ => ShowProfile());
             Add(header, "spacer").pickingMode = PickingMode.Ignore;
             var pill = Add(header, "row pill");
             Add(pill, "coin big");
             coins = Text(pill, "", "pilltext");
             var gear = Add(header, "round");
             Icon(gear, "gear2", "gearicon");
-            gear.RegisterCallback<ClickEvent>(_ => ShowProfile());
+            gear.OnTap(_ => ShowProfile());
             hf.pickingMode = header.pickingMode = PickingMode.Ignore;
             tabbar = Add(shell, "row tabbar");
             foreach (var t in Tabs)
@@ -113,7 +114,7 @@ namespace SnackJam.Game
                 Text(tab, t, "tablabel");
                 if (t is "Shop" or "Garage") Add(tab, "tabdot");
                 var name = t;
-                tab.RegisterCallback<ClickEvent>(_ => ShowTab(name));
+                tab.OnTap(_ => ShowTab(name));
                 tabs[t] = tab;
             }
 
@@ -136,9 +137,9 @@ namespace SnackJam.Game
             Icon(dic, "cal", "railglyph blue");
             dailyTag = Text(dic, "1", "railtag hot");
             Text(daily, "Daily", "raillabel");
-            daily.RegisterCallback<ClickEvent>(_ => ShowDaily());
+            daily.OnTap(_ => ShowDaily());
             var crate = Add(homeFrame, "rail r-right");
-            crate.RegisterCallback<ClickEvent>(_ => { if (Rewards.Crates > 0) ShowCrate(() => ShowTab("Home")); });
+            crate.OnTap(_ => { if (Rewards.Crates > 0) ShowCrate(() => ShowTab("Home")); });
             Icon(Add(crate, "railic"), "gift", "railglyph purple");
             crateFill = Add(Add(crate, "railmeter"), "railfill");
             crateText = Text(crate, "", "raillabel");
@@ -150,7 +151,7 @@ namespace SnackJam.Game
             isleArt = Add(homeFrame, "isleart");
             isleArt.pickingMode = PickingMode.Ignore;
             var bubbles = new List<VisualElement>();
-            foreach (var (x, y, c) in new[] { (74, 45, "red"), (112, 30, "blue"), (150, 16, "yellow") })
+            foreach (var (x, y, c) in new[] { (122, 48, "red"), (168, 34, "blue"), (214, 20, "yellow") })
             {
                 var b = Add(isleArt, "bub");
                 b.style.left = x;
@@ -171,7 +172,7 @@ namespace SnackJam.Game
             Text(pc, "Play", "playword");
             playSub = Text(pc, "", "playsub");
             Icon(Add(play, "playsq"), "play2", "playglyph");
-            play.RegisterCallback<ClickEvent>(_ => Play(g.Best));
+            play.OnTap(_ => Play(g.Best));
 
             // ---------- Journey (canvas TabJourney): the worlds float upward, the one you are on is alive ----------
             var jf = Frame(pages["Journey"]);
@@ -181,8 +182,8 @@ namespace SnackJam.Game
             journeyList.AddToClassList("journeylist");
 
             // ---------- Shop, Garage, Festival (canvas TabShop, TabGarage, TabFestival): filled when shown ----------
-            shopFrame = ScrollFrame(pages["Shop"], 690);
-            garageFrame = ScrollFrame(pages["Garage"], 728);
+            shopFrame = ScrollFrame(pages["Shop"], 770); // last row: trails
+            garageFrame = ScrollFrame(pages["Garage"], 784);
             festFrame = ScrollFrame(pages["Festival"], 670);
 
             // ---------- Profile (canvas GProfile) ----------
@@ -201,6 +202,11 @@ namespace SnackJam.Game
             dailyView = Add(shell, "layer veil dailyview");
             dailyView.style.display = DisplayStyle.None;
             dailySheet = Add(dailyView, "sheet dailysheet");
+
+            // ---------- Trail preview (canvas 68): a sheet over the Shop ----------
+            trailView = Add(shell, "layer veil dailyview");
+            trailView.style.display = DisplayStyle.None;
+            trailSheet = Add(trailView, "sheet trailsheet");
 
             // ---------- Mystery crate (canvas GCrate) ----------
             crateView = Screen(root, "crateview");
@@ -251,6 +257,7 @@ namespace SnackJam.Game
         void Show(VisualElement s)
         {
             foreach (var x in screens) x.style.display = x == s ? DisplayStyle.Flex : DisplayStyle.None;
+            Isle3D.Showing(s != null); // the live island only renders while a menu is up
         }
 
         public void Hide() => Show(null);
@@ -279,6 +286,8 @@ namespace SnackJam.Game
             if (e.userData as string == key) return; // already playing this world
             e.userData = key;
             e.pickingMode = PickingMode.Ignore;
+            var live = Isle3D.For(key);
+            if (live != null) { e.style.backgroundImage = Background.FromRenderTexture(live); return; }
             if (!Loops.TryGetValue(key, out var f)) Loops[key] = f = Resources.LoadAll<Texture2D>($"UI/isle_{key}").OrderBy(t => t.name).ToArray();
             if (f.Length == 0) { e.style.backgroundImage = Resources.Load<Texture2D>($"UI/island_{key}"); return; }
             e.style.backgroundImage = f[0];
@@ -310,6 +319,58 @@ namespace SnackJam.Game
         }
 
         /// <summary>The world's sky behind a screen; the night sky turns the text light.</summary>
+        /// <summary>Splash per world (art/blender/splash.py LOOK): sky horizon, middle, top; five ridges far to near.</summary>
+        static readonly Dictionary<string, (int[] sky, int[] ridges)> SplashLook = new()
+        {
+            ["night"] = (new[] { 0xE8A79A, 0x5E4C7E, 0x1A1D3A }, new[] { 0xB0849A, 0x8A6A8E, 0x5E4A74, 0x3A2F58, 0x221C3C }),
+            ["park"] = (new[] { 0xFFF1C9, 0x9FD8F0, 0x4A9FE0 }, new[] { 0xB9D9C8, 0x8CC0A0, 0x5E9E76, 0x3E7C58, 0x285C40 }),
+            ["beach"] = (new[] { 0xFFC27A, 0xF07E6A, 0x5A3D7A }, new[] { 0xF2A58A, 0xD98370, 0xA85E62, 0x7A4258, 0x4A2A44 }),
+            ["winter"] = (new[] { 0xF4F8FF, 0xBFD8F2, 0x6F95C8 }, new[] { 0xDCE8F5, 0xB8CDE6, 0x8EA8CC, 0x6A84AE, 0x4A6090 }),
+            ["desert"] = (new[] { 0xFFE2B0, 0xF5A86A, 0x8A4A6E }, new[] { 0xE8A87A, 0xD07E52, 0xB05A3A, 0x8A3E2A, 0x5E2A20 }),
+        };
+
+        static readonly Dictionary<string, Texture2D> Skies = new();
+        /// <summary>The splash sky gradient, horizon to top (1x64, stretched).</summary>
+        static Texture2D Dusk(string key, int[] c)
+        {
+            if (Skies.TryGetValue(key, out var dusk)) return dusk;
+            Skies[key] = dusk = new Texture2D(1, 64) { wrapMode = TextureWrapMode.Clamp };
+            for (var y = 0; y < 64; y++)
+            {
+                var v = y / 63f; // 0 = bottom
+                dusk.SetPixel(0, y, v < 0.4f ? Color.Lerp(Hex(c[0]), Hex(c[1]), v / 0.4f) : Color.Lerp(Hex(c[1]), Hex(c[2]), (v - 0.4f) / 0.6f));
+            }
+            dusk.Apply();
+            return dusk;
+        }
+
+        static Color Hex(int c) => new Color32((byte)(c >> 16), (byte)(c >> 8), (byte)c, 255);
+
+        /// <summary>A mountain ridge silhouette: three sine octaves (shoulders, peaks, jagged edge), filled down past the frame.</summary>
+        static VisualElement Ridge(VisualElement parent, float baseY, float amp, int col, int seed)
+        {
+            var e = Add(parent, "ridge");
+            e.pickingMode = PickingMode.Ignore;
+            var r = new System.Random(seed);
+            var oct = new[] { (0.35f / 33.76f, 1f), (0.9f / 33.76f, 0.45f), (2.3f / 33.76f, 0.18f) }.Select(o => (o.Item1, o.Item2, (float)r.NextDouble() * 6.28f)).ToArray();
+            e.generateVisualContent += mg =>
+            {
+                var p = mg.painter2D;
+                p.fillColor = Hex(col);
+                p.BeginPath();
+                p.MoveTo(new Vector2(-40, 900));
+                for (var x = -40f; x <= 430; x += 6)
+                {
+                    var h = oct.Sum(o => o.Item2 * Mathf.Sin((x - 195) * o.Item1 + o.Item3));
+                    p.LineTo(new Vector2(x, baseY - amp * h));
+                }
+                p.LineTo(new Vector2(430, 900));
+                p.ClosePath();
+                p.Fill();
+            };
+            return e;
+        }
+
         static void Sky(VisualElement e, WorldInfo w)
         {
             e.style.backgroundImage = Resources.Load<Texture2D>($"UI/sky_{w.Key}");
@@ -319,7 +380,7 @@ namespace SnackJam.Game
         static VisualElement Big(VisualElement parent, string text, Action click, string extra = "")
         {
             var b = Text(parent, text, $"bigbtn {extra}");
-            b.RegisterCallback<ClickEvent>(_ => click());
+            b.OnTap(_ => click());
             return b;
         }
 
@@ -335,13 +396,22 @@ namespace SnackJam.Game
                 box.style.height = end - HeaderEnd + 12 + 68 + Mathf.Max(26, bottomInset); // to the last row, gap, tab bar, its margin: scrolls only on short phones
             }
             journeyList.style.top = 172 + shift;
-            sheet.style.paddingBottom = dailySheet.style.paddingBottom = Mathf.Max(34, bottomInset + 16);
+            sheet.style.paddingBottom = dailySheet.style.paddingBottom = trailSheet.style.paddingBottom = Mathf.Max(34, bottomInset + 16);
         }
+
+        /// <summary>A chapter's title: its world's name, numbered from the world's second visit ("Night Market 2").</summary>
+        string ChapterName(int i) => Lap(i) > 1 ? $"{Worlds[chapters[i].world].Name} {Lap(i)}" : Worlds[chapters[i].world].Name;
+
+        /// <summary>Which visit to its world chapter i is: 1 the first time.</summary>
+        int Lap(int i) => chapters.Take(i + 1).Count(c => c.world == chapters[i].world);
 
         int Chapter(int id) => Mathf.Max(0, chapters.FindIndex(c => id >= c.first && id <= c.last));
         int Done => Mathf.Clamp(g.Best - 1, 0, chapters[^1].last);
         int Finished => chapters.Count(c => g.Best > c.last);
-        WorldInfo Here => Worlds[chapters[Chapter(g.Best)].world];
+        WorldInfo Here => Preview != null ? Worlds.Values.First(v => v.Key == Preview) : Worlds[chapters[Chapter(g.Best)].world];
+
+        /// <summary>Debug builds only: launch with "-world beach" to see that world's splash and island. Null otherwise.</summary>
+        static readonly string Preview = Debug.isDebugBuild && Environment.GetCommandLineArgs() is var a && Array.IndexOf(a, "-world") is var i && i >= 0 && i + 1 < a.Length ? a[i + 1] : null;
         static string BandName(string band) => band switch { "tutorial" => "Tutorial", "easy" => "Easy", "hard" => "Hard", _ => "Medium" };
         static string Left(TimeSpan t) => t.TotalHours >= 24 ? $"{(int)t.TotalDays}d {t.Hours}h left" : $"{t.Hours}h {t.Minutes}m left";
 
@@ -351,14 +421,17 @@ namespace SnackJam.Game
         public void ShowSplash(Action then)
         {
             var w = Here;
-            Sky(splash, w);
+            var look = SplashLook[SplashLook.ContainsKey(w.Key) ? w.Key : "night"];
+            splash.style.backgroundImage = Dusk(w.Key, look.sky);
+            splash.EnableInClassList("dark", true);
             splashFrame.Clear();
-            if (w.Key == "winter") Flakes(splashFrame, new[] { (40, 160), (120, 250), (350, 140), (300, 330), (70, 420), (250, 110), (330, 520) });
-            var head = Add(splashFrame, "splashhead");
-            Text(head, "Snack\nJam", "title logo");
-            Text(head, "Clear the lot. Feed the crowd.", "tagline");
+            // Design: canvas/renders splash_night_c. Five misty ridges drawn in code (no image), farthest palest.
+            var ridges = new List<VisualElement>();
+            foreach (var (bse, amp, i) in new[] { (523f, 47f, 0), (604f, 40f, 1), (679f, 37f, 2), (753f, 30f, 3), (820f, 24f, 4) })
+                ridges.Add(Ridge(splashFrame, bse, amp, look.ridges[i], 20 + i));
             var isle = Add(splashFrame, "splashisle");
             Alive(isle, w.Key);
+            var logo = Art(splashFrame, "logo", "splashlogo");
             var load = Add(splashFrame, "loadbox");
             var fill = Add(Add(load, "loadtrack"), "loadfill");
             Text(load, "Warming up the trucks…", "loadtext");
@@ -367,7 +440,13 @@ namespace SnackJam.Game
             splash.schedule.Execute(() =>
             {
                 fill.style.width = Length.Percent(Mathf.Clamp01((Time.unscaledTime - t0) / SplashTime) * 100);
-                isle.style.translate = new Translate(0, -2.5f - Mathf.Sin(Time.unscaledTime * Mathf.PI / 2) * 2.5f);
+                var t = Time.unscaledTime;
+                isle.style.translate = new Translate(0, -4f - Mathf.Sin(t * Mathf.PI / 2) * 4f);
+                for (var i = 0; i < ridges.Count; i++) ridges[i].style.translate = new Translate(Mathf.Sin(t * 0.25f) * (2 + i * 2.5f), 0); // near ridges drift more
+                var k = Mathf.Clamp01((t - t0) / 0.5f); // logo drops in with a squash
+                var s = k < 1 ? 1 - Mathf.Pow(1 - k, 3) : 1;
+                logo.style.translate = new Translate(0, (1 - s) * -60);
+                logo.style.scale = new Scale(new Vector2(1 + Mathf.Sin(k * Mathf.PI) * 0.06f, 1 - Mathf.Sin(k * Mathf.PI) * 0.06f));
             }).Every(16).Until(() => Time.unscaledTime - t0 > SplashTime);
             splash.schedule.Execute(() => { if (splash.style.display == DisplayStyle.Flex) then(); }).StartingIn((long)(SplashTime * 1000) + 150);
         }
@@ -376,21 +455,28 @@ namespace SnackJam.Game
 
         public void ShowHome() { Analytics.Leave(); ShowTab("Home"); }
 
+        string current = "Home";
+
         public void ShowTab(string name)
         {
+            current = name;
             coins.text = $"{g.TotalTips:N0}";
             dailyView.style.display = DisplayStyle.None;
+            trailView.style.display = DisplayStyle.None;
             foreach (var (k, p) in pages) p.style.display = k == name ? DisplayStyle.Flex : DisplayStyle.None;
             foreach (var (k, t) in tabs) t.EnableInClassList("on", k == name);
-            var plain = name is "Shop" or "Festival"; // shop and event pages sit on flat grey, as designed
-            if (plain) { shell.style.backgroundImage = StyleKeyword.None; shell.RemoveFromClassList("dark"); }
+            if (name is "Shop" or "Garage" or "Festival") // warm paper for the store pages (canvas 61, 63), flat grey for the event
+            {
+                shell.style.backgroundImage = name == "Festival" ? new StyleBackground(StyleKeyword.None) : new StyleBackground(Resources.Load<Texture2D>("UI/bg_warm"));
+                shell.RemoveFromClassList("dark");
+            }
             else Sky(shell, Here);
             switch (name)
             {
                 case "Home": FillHome(); break;
                 case "Journey": openChapter = -1; FillJourney(); break;
                 case "Shop": FillShop(); break;
-                case "Garage": garageDecal = Rewards.On(garageTruck); FillGarage(); Turntable.Show(Model(garageTruck)); break;
+                case "Garage": garageStyle = Rewards.Worn; FillGarage(); Turntable.Show(GarageTruck); break;
                 case "Festival": FillFestival(); break;
             }
             Show(shell);
@@ -404,7 +490,7 @@ namespace SnackJam.Game
             Rewards.Kind.Hint => ("BOOSTER", p.Amount > 1 ? $"{p.Amount} Hints" : "Hint", "hint2", "purple"),
             Rewards.Kind.Tray => ("BOOSTER", "Extra bay", "bay2", "green"),
             Rewards.Kind.Crate => ("PRIZE", "Mystery crate", null, "purple"),
-            _ => ("DECAL", p.Decal, Rewards.Decals.First(d => d.name == p.Decal).icon, Rewards.Decals.First(d => d.name == p.Decal).tint),
+            _ => ("STYLE PART", Rewards.Styles.First(d => d.id == p.Style).name, null, "purple"),
         };
 
         static void PrizeIcon(VisualElement box, Rewards.Prize p)
@@ -412,6 +498,7 @@ namespace SnackJam.Game
             var (_, _, icon, _) = Look(p);
             if (p.Kind == Rewards.Kind.Coins) Art(box, "icon_coins", "coinstack");
             else if (p.Kind == Rewards.Kind.Crate) Art(box, "art_crate", "tilecrate");
+            else if (p.Kind == Rewards.Kind.Part) Art(box, $"art_style_{p.Style}", "tilecrate");
             else Icon(box, icon, "tinticon");
         }
 
@@ -420,7 +507,7 @@ namespace SnackJam.Game
             dailySheet.Clear();
             var close = Add(dailySheet, "round closebtn");
             Icon(close, "close", "closeicon");
-            close.RegisterCallback<ClickEvent>(_ => dailyView.style.display = DisplayStyle.None);
+            close.OnTap(_ => dailyView.style.display = DisplayStyle.None);
             Text(dailySheet, "A TREAT FOR EVERY DAY YOU PLAY", "lbl orange");
             Text(dailySheet, "Daily treats", "sheettitle dailytitle");
             var open = Rewards.CanClaim(DateTime.Today);
@@ -479,26 +566,27 @@ namespace SnackJam.Game
             var card = Add(crateFrame, "card row prizecard");
             PrizeIcon(Add(card, $"tint big {tint}"), p);
             var col = Add(card, "grow");
-            Text(col, label, "lbl");
+            var got = p.Kind == Rewards.Kind.Part && Rewards.Owns(p.Style);
+            Text(col, p.Kind == Rewards.Kind.Part ? $"{label} · {Mathf.Min(Rewards.Progress(p.Style), 3)} OF 3" : label, "lbl");
             Text(col, name, "prizename");
             Text(col, p.Kind switch
             {
-                Rewards.Kind.Decal => "A new look for your trucks",
+                Rewards.Kind.Part => got ? "Style unlocked for your fleet" : "Collect 3 to unlock the style",
                 Rewards.Kind.Coins => "Added to your coins",
                 _ => "Added to your boosters",
             }, "prizesub");
-            if (p.Kind == Rewards.Kind.Decal) Text(card, "NEW", "newtag");
+            if (got) Text(card, "UNLOCKED", "newtag");
             var foot = Add(crateFrame, "winfoot cratefoot");
-            if (p.Kind == Rewards.Kind.Decal)
+            if (got)
             {
-                Big(foot, "Put it on a truck", () => ShowGarage(p.Decal));
-                Text(foot, "Keep it for later", "endlink").RegisterCallback<ClickEvent>(_ => back());
+                Big(foot, "Put it on my fleet", () => { Rewards.Wear(p.Style); ShowGarage(p.Style); });
+                Text(foot, "Keep it for later", "endlink").OnTap(_ => back());
             }
             else Big(foot, Rewards.Crates > 0 ? "Open the next one" : "Nice!", () => { if (Rewards.Crates > 0) ShowCrate(back); else back(); });
             var also = Add(crateFrame, "cratealso");
             Text(also, "A CRATE CAN ALSO HOLD", "lbl center alsolbl");
             var chips = Add(also, "row alsochips");
-            foreach (var x in new[] { "100–250 coins", "Hints", "Extra bays", "Decals" }) Text(chips, x, "alsochip");
+            foreach (var x in new[] { "100–250 coins", "Hints", "Extra bays", "Style parts" }) Text(chips, x, "alsochip");
             Feel.Play("win");
             Show(crateView);
         }
@@ -509,16 +597,19 @@ namespace SnackJam.Game
             var ci = Chapter(best);
             var (w, first, last) = chapters[ci];
             var info = Worlds[w];
-            kicker.text = best == first && ci > 0 ? $"CHAPTER {ci + 1} · NEW" : $"CHAPTER {ci + 1}";
-            worldName.text = info.Name;
+            var fresh = best == first && ci > 0 && Lap(ci) == 1; // a world's twist is new only on its first visit
+            kicker.text = fresh ? $"CHAPTER {ci + 1} · NEW" : $"CHAPTER {ci + 1}";
+            worldName.text = ChapterName(ci);
             segs.Clear();
-            for (var i = first; i <= last; i++) Add(segs, i < best ? "seg on" : "seg");
+            var count = last - first + 1;
+            var parts = Mathf.Min(count, 10); // long worlds: ten segments, each a share of the levels
+            for (var k = 0; k < parts; k++) Add(segs, best - first >= (k + 1) * count / parts ? "seg on" : "seg");
             segText.text = $"{Mathf.Clamp(best - first, 0, last - first + 1)} of {last - first + 1} levels";
             var c = g.CrateProgress;
             crateText.text = Rewards.Crates > 0 ? "Open!" : $"Crate {c}/3";
             crateFill.style.width = Length.Percent(Rewards.Crates > 0 ? 100 : 100f * c / 3);
             dailyTag.style.display = Rewards.CanClaim(DateTime.Today) ? DisplayStyle.Flex : DisplayStyle.None;
-            Alive(isleArt, info.Key);
+            Alive(isleArt, Preview ?? info.Key);
             clouds.style.display = info.Dark ? DisplayStyle.None : DisplayStyle.Flex;
             flakes.style.display = info.Key == "winter" ? DisplayStyle.Flex : DisplayStyle.None;
 
@@ -535,9 +626,9 @@ namespace SnackJam.Game
                 Text(n, $"{id}", "nodenum");
                 Text(n, BandName(band), "nodeband");
                 var lid = id;
-                if (id <= best) n.RegisterCallback<ClickEvent>(_ => Play(lid));
+                if (id <= best) n.OnTap(_ => Play(lid));
             }
-            playSub.text = best == first && ci > 0 ? $"Level {best} · New: {info.Twist.ToLowerInvariant()}" : $"Level {best}";
+            playSub.text = fresh ? $"Level {best} · New: {info.Twist.ToLowerInvariant()}" : $"Level {best}";
         }
 
         void Play(int id)
@@ -558,7 +649,11 @@ namespace SnackJam.Game
             path.pickingMode = PickingMode.Ignore;
             var rows = new List<(VisualElement row, VisualElement art, bool right)>();
             VisualElement here = null;
-            for (var i = chapters.Count - 1; i >= 0; i--)
+            // A window round where the player is: thousands of levels make ~100 chapters, too many islands to draw.
+            var hi = Mathf.Min(chapters.Count - 1, cur + 2);
+            var lo = Mathf.Max(0, cur - 4);
+            if (openChapter >= 0) lo = Mathf.Min(lo, openChapter);
+            for (var i = hi; i >= lo; i--)
             {
                 var right = (cur - i) % 2 != 0;
                 var (row, art) = Island(i, best, right);
@@ -606,13 +701,14 @@ namespace SnackJam.Game
             var info = Worlds[w];
             var state = best > last ? "done" : best >= first ? "now" : "locked";
             var row = Add(journeyList, $"isrow {state}");
-            var size = state == "now" ? 270 : 220;
+            var size = state == "now" ? 350 : 220; // live island has more empty margin, so it draws bigger
             var art = Art(row, $"island_{info.Key}", "isart");
             if (state == "now") Alive(art, info.Key);
             art.style.width = size;
             art.style.height = size * 0.88f;
-            if (right) art.style.right = state == "now" ? 14 : 20;
-            else art.style.left = 8;
+            if (state == "now") art.style.top = -40;
+            if (right) art.style.right = state == "now" ? -20 : 20;
+            else art.style.left = state == "now" ? -30 : 8;
             row.style.height = state == "now" ? 268 : 212;
             if (state == "locked") art.style.unityBackgroundImageTintColor = new Color(0.86f, 0.88f, 0.9f, 0.75f);
             var card = Add(row, $"card iscard {state}");
@@ -623,21 +719,21 @@ namespace SnackJam.Game
             if (state == "now")
             {
                 Text(card, "YOU ARE HERE", "lbl orange");
-                Text(card, info.Name, "isname big");
+                Text(card, ChapterName(i), "isname big");
                 Add(Add(card, "bar"), "barfill").style.width = Length.Percent(Mathf.Max(4, 100f * (best - first) / n));
                 Text(card, $"{best - first} of {n} done", "issmall");
-                Text(card, $"Play {best}", "price go").RegisterCallback<ClickEvent>(e => { e.StopPropagation(); Play(best); });
+                Text(card, $"Play {best}", "price go").OnTap(e => { e.StopPropagation(); Play(best); });
             }
             else
             {
                 var r = Add(card, "row");
                 Icon(Add(r, state == "done" ? "isbox ok" : "isbox"), state == "done" ? "tick" : "lock2", "isboxicon");
                 var t = Add(r, "col");
-                Text(t, info.Name, "isname");
+                Text(t, ChapterName(i), "isname");
                 Text(t, state == "done" ? $"{n} of {n} done" : $"Levels {first}–{last}", state == "done" ? "issmall ok" : "issmall");
             }
             if (state == "locked") return (row, art);
-            row.RegisterCallback<ClickEvent>(_ => { openChapter = openChapter == i ? -1 : i; FillJourney(); });
+            row.OnTap(_ => { openChapter = openChapter == i ? -1 : i; FillJourney(); });
             if (openChapter == i)
             {
                 var picker = Add(row, "row picker");
@@ -645,7 +741,7 @@ namespace SnackJam.Game
                 {
                     var b = Text(picker, $"{id}", id == best ? "pnode now" : "pnode");
                     var lid = id;
-                    b.RegisterCallback<ClickEvent>(e => { e.StopPropagation(); Play(lid); });
+                    b.OnTap(e => { e.StopPropagation(); Play(lid); });
                 }
                 row.style.height = StyleKeyword.Auto;
             }
@@ -658,138 +754,240 @@ namespace SnackJam.Game
         {
             var f = shopFrame;
             f.Clear();
-            Text(f, "Shop", "h1");
-            Text(f, "Boosters help when a lot gets stuck", "h1sub");
-            var bundle = At(Add(f, "card bundle"), 16, 176);
-            Art(bundle, "art_truck_yellow", "bundleart");
-            var bt = Add(bundle, "bundletext");
-            Text(bt, $"{Here.Name.Split(' ')[0].ToUpperInvariant()} BUNDLE · BEST VALUE", "lbl gold"); // no countdown: it never runs out
-            Text(bt, "3 Extra bays\n+ 2,000 coins", "bundletitle");
-            PriceButton(bt, Store.Bundle, "price bundleprice");
-            At(Text(f, "BOOSTERS", "lbl"), 22, 330);
-            var boosters = At(Add(f, "row cards3"), 11, 348);
+            Text(f, "Shop", "h1 warmtitle");
+            Text(f, "Earn by playing, or grab freebies", "h1sub warmsub");
+
+            // Free gift: a rewarded ad for coins, three a day (canvas 61).
+            var left = Rewards.GiftsLeft(DateTime.Today);
+            var hero = At(Add(f, "gifthero"), 16, 172);
+            Art(hero, "art_rays", "giftrays");
+            Art(hero, "art_coins", "giftart");
+            var ht = Add(hero, "gifttext");
+            Text(ht, "FREE GIFT", "ribbon");
+            var amt = Add(ht, "row giftamount");
+            Add(amt, "coin big");
+            Text(amt, $"+{Rewards.GiftCoins}", "gifttitle");
+            var pips = Add(ht, "row giftpips");
+            for (var i = 0; i < Rewards.GiftsADay; i++) Add(pips, i < left ? "gpip on" : "gpip");
+            Text(pips, left > 0 ? $"{left} left today" : "Back tomorrow", "pipnote");
+            var go = Add(ht, left > 0 && Ads.RewardedReady ? "row gogift" : "row gogift off");
+            Icon(go, "play", "goicon");
+            Text(go, "Watch", "gotext");
+            if (left > 0) go.OnTap(_ => Ads.ShowRewarded("gift", ok => { if (ok && Rewards.Gift(DateTime.Today)) { Feel.Play("coin"); ShowTab("Shop"); } }));
+
+            Section(f, "Boosters", "Use them in any level", 322);
+            var boosters = At(Add(f, "row cards3 even"), 11, 350);
             foreach (var (n, what, ic, tint, item) in new (string, string, string, string, Wallet.Item?)[]
                      {
                          ("Extra bay", "One more tray for this level", "bay2", "green", Wallet.Item.Tray), ("Undo", "Take back your last truck", "undo2", "blue", null),
                          ("Hint", "Shows the best truck to tap", "hint2", "purple", Wallet.Item.Hint),
                      })
             {
-                var c = Add(boosters, "card booster");
-                Text(c, item is Wallet.Item o ? $"×{Wallet.Owned(o)}" : "free", "owned");
-                Icon(Add(c, $"tint {tint}"), ic, "tinticon");
-                Text(c, n, "cardname");
-                Text(c, what, "cardwhat");
-                if (item is not Wallet.Item it) { Text(c, "Always free", "price soft"); continue; }
-                var p = Add(c, Wallet.Coins >= Wallet.Price(it) ? "row price" : "row price off");
-                Add(p, "coin mid");
-                Text(p, $"{Wallet.Price(it)}", "pricetext");
-                p.RegisterCallback<ClickEvent>(_ =>
+                var c = Add(boosters, "bcard");
+                var head = Add(c, $"bhead {tint}");
+                Icon(Add(head, $"orb {tint}"), ic, "orbicon");
+                if (item is Wallet.Item o && Wallet.Owned(o) > 0) Text(head, $"{Wallet.Owned(o)}", "own");
+                Text(c, n, "bname");
+                Text(c, what, "bdesc");
+                Add(c, "grow"); // buttons sit on the card's bottom edge in every card
+                if (item is not Wallet.Item it)
                 {
-                    if (!Wallet.Buy(it)) return;
-                    Feel.Play("coin");
-                    ShowTab("Shop"); // new counts and balance
-                });
+                    Text(c, $"{GameHud.FreeUndos} free / level", "sbtn free");
+                    Text(c, $"Then {GameHud.UndoPrice} coins", "sbtn soft gap");
+                    continue;
+                }
+                CoinButton(c, Wallet.Price(it), () => Wallet.Buy(it));
+                var ad = AdButton(c, "Free", () => Wallet.Give(it));
+                ad.AddToClassList("gap");
             }
-            At(Text(f, "COINS", "lbl"), 22, 534);
-            var packs = At(Add(f, "row cards3"), 11, 552);
-            foreach (var (n, pack, best) in new[] { (3, Store.Coins500, false), (6, Store.Coins1500, true), (9, Store.Coins4000, false) })
+
+            // Trails (canvas 66): each card drives its trail live; tap the picture for the preview sheet (canvas 68).
+            Section(f, "Trails", "Power up your clean chain", 552);
+            var trails = At(Add(f, "row cards3 even"), 11, 580);
+            foreach (var d in Trails.All.Skip(1))
             {
-                var c = Add(packs, "card pack");
-                var stack = Add(c, "stack");
-                for (var k = 0; k < n; k++) At(Add(stack, "stackcoin"), 22 + k % 3 * 9, 40 - k * 5);
-                Text(c, $"{pack.Coins:N0}", "cardamount");
-                PriceButton(c, pack, "price soft");
-                if (best) Text(c, "MOST POPULAR", "besttag");
+                var c = Add(trails, Trails.Worn == d.id ? "dcard sel" : "dcard");
+                var head = Add(c, "dhead trailhead");
+                TrailShow.Attach(Add(head, "trailart"), d.id, ShopShowing);
+                Icon(Add(head, "playchip"), "play", "playchipicon");
+                head.OnTap(_ => ShowTrail(d.id));
+                Text(c, (Trails.Gold(d.id) ? "Gold " : "") + d.name, "bname small");
+                Text(c, d.perk, "tperk");
+                Add(c, "grow");
+                TrailButton(c, d.id, () => ShowTab("Shop"));
             }
         }
 
-        /// <summary>A real-money price; a tap opens the App Store sheet, or says the store is out of reach.</summary>
-        static void PriceButton(VisualElement parent, Store.Pack pack, string classes)
+        bool ShopShowing() => shell.style.display == DisplayStyle.Flex && pages["Shop"].style.display == DisplayStyle.Flex;
+
+        /// <summary>A trail's one card action: On, Wear, buy when the coins are there, else watch towards it.</summary>
+        void TrailButton(VisualElement c, string id, Action after)
         {
-            var b = Text(parent, Store.PriceOf(pack), classes);
-            b.RegisterCallback<ClickEvent>(_ => { if (!Store.Buy(pack)) b.text = "Store offline"; });
+            var d = Trails.All.First(x => x.id == id);
+            if (Trails.Worn == id) Text(c, "On", "sbtn free");
+            else if (Trails.Owns(id)) Text(c, "Wear", "sbtn claim").OnTap(_ => { Trails.Wear(id); after(); });
+            else if (Wallet.Coins >= d.price) CoinButton(c, d.price, () => Trails.Buy(id), after);
+            else AdButton(c, $"{Trails.Progress(id)} / {d.ads}", () => Trails.Step(id), after);
         }
 
+        /// <summary>The trail preview sheet (canvas 68): the trail driving live, what it does, and how to get it.</summary>
+        public void ShowTrail(string id)
+        {
+            var d = Trails.All.First(x => x.id == id);
+            trailSheet.Clear();
+            trailView.style.display = DisplayStyle.Flex;
+            var close = Add(trailSheet, "round closebtn");
+            Icon(close, "close", "closeicon");
+            close.OnTap(_ => trailView.style.display = DisplayStyle.None);
+            var tr = Add(trailSheet, "row");
+            Text(tr, (Trails.Gold(id) ? "Gold " : "") + d.name, "sheettitle trailtitle");
+            Text(tr, "TRAIL", "trailchip");
+            close.BringToFront(); // the title row spans the sheet and would take the tap
+            TrailShow.Attach(Add(trailSheet, "trailstage"), id, () => trailView.style.display == DisplayStyle.Flex && ShopShowing());
+            foreach (var (badge, head, rest) in new[]
+                     {
+                         ("1", "Serve trucks clean.", "From bronze the trail flies, and grows to a blaze at gold."),
+                         ("+", "Its perk:", d.perk.Substring(0, 1).ToLower() + d.perk[1..] + "."),
+                         ("★", Trails.Gold(id) ? "Gold earned." : "Hit a gold chain wearing it", Trails.Gold(id) ? "You turned it gold." : "to turn it gold. Can't be bought."),
+                     })
+            {
+                var r = Add(trailSheet, "row trow");
+                Text(Add(r, "tbadge"), badge, "tbadgetext");
+                Text(r, $"<b>{head}</b> {rest}", "trowtext");
+            }
+            var acts = Add(trailSheet, "row tacts");
+            void Again() { ShowTab("Shop"); ShowTrail(id); }
+            if (Trails.Worn == id) Text(acts, "Wearing", "sbtn free");
+            else if (Trails.Owns(id)) Text(acts, "Wear", "sbtn claim").OnTap(_ => { Trails.Wear(id); Again(); });
+            else
+            {
+                AdButton(acts, $"Watch · {Trails.Progress(id)} / {d.ads}", () => Trails.Step(id), Again);
+                CoinButton(acts, d.price, () => Trails.Buy(id), Again);
+            }
+        }
+
+        static void Section(VisualElement f, string title, string chip, float y)
+        {
+            var r = At(Add(f, "row sec"), 20, y);
+            Text(r, title, "sectitle");
+            Text(r, chip, "secchip");
+        }
+
+        /// <summary>Spend coins; greyed when short. after runs on success.</summary>
+        VisualElement CoinButton(VisualElement parent, int price, Func<bool> buy, Action after = null)
+        {
+            var b = Add(parent, Wallet.Coins >= price ? "row sbtn coin" : "row sbtn coin off");
+            Add(b, "coin mid");
+            Text(b, $"{price:N0}", "sbtntext");
+            b.OnTap(_ =>
+            {
+                if (!buy()) return;
+                Feel.Play("coin");
+                coins.text = $"{g.TotalTips:N0}";
+                (after ?? (() => ShowTab(current)))();
+            });
+            return b;
+        }
+
+        /// <summary>A rewarded ad; reward runs only if it was watched through.</summary>
+        VisualElement AdButton(VisualElement parent, string label, Action reward, Action after = null)
+        {
+            var b = Add(parent, Ads.RewardedReady ? "row sbtn ad" : "row sbtn ad off");
+            Icon(b, "play", "sbtnicon");
+            Text(b, label, "sbtntext");
+            b.OnTap(_ => Ads.ShowRewarded("shop", ok =>
+            {
+                if (!ok) return;
+                reward();
+                Feel.Play("coin");
+                (after ?? (() => ShowTab(current)))();
+            }));
+            return b;
+        }
+
+        /// <summary>A style's one action: On, Wear, watch towards it, crate parts, or buy.</summary>
+        void StyleButton(VisualElement c, string id, Action after)
+        {
+            var d = Rewards.Styles.First(x => x.id == id);
+            if (Rewards.Worn == id) Text(c, "On", "sbtn free");
+            else if (Rewards.Owns(id)) Text(c, "Wear", "sbtn claim").OnTap(_ => { Rewards.Wear(id); after(); });
+            else if (d.ads > 0) AdButton(c, $"{Rewards.Progress(id)} / {d.ads}", () => Rewards.Step(id), after);
+            else if (d.parts > 0) Text(c, $"{Rewards.Progress(id)}/{d.parts} parts", "sbtn soft");
+            else CoinButton(c, d.price, () => Rewards.BuyStyle(id), after);
+        }
         // ---------- Garage ----------
 
-        string garageTruck = "yellow", garageDecal = "None";
-        static string Model(string truck) => truck == "blue" ? "truck_blue_long" : $"truck_{truck}";
+        string garageStyle = "classic";
+        const string GarageTruck = "truck_red";
 
-        /// <summary>The Garage with a decal already picked, on the truck shown (from a crate).</summary>
-        public void ShowGarage(string decal)
+        /// <summary>The Garage with a style already picked (from a crate).</summary>
+        public void ShowGarage(string style)
         {
             ShowTab("Garage");
-            garageDecal = decal;
+            garageStyle = style;
             FillGarage();
-            Turntable.Show(Model(garageTruck), decal);
+            Turntable.Show(GarageTruck, style);
         }
 
         void FillGarage()
         {
             var f = garageFrame;
             f.Clear();
-            Text(f, "Garage", "h1");
-            Text(f, "One decal per truck · colours match orders", "h1sub");
+            Text(f, "Garage", "h1 warmtitle");
+            Text(f, "Your whole fleet wears one style", "h1sub warmsub");
             var stage = Add(f, "stage");
-            Turntable.Attach(stage, Model(garageTruck), () => shell.style.display == DisplayStyle.Flex && pages["Garage"].style.display == DisplayStyle.Flex);
-            var picks = Add(f, "row picks");
-            foreach (var c in new[] { "yellow", "red", "blue", "green", "purple" })
+            Turntable.Attach(stage, GarageTruck, () => shell.style.display == DisplayStyle.Flex && pages["Garage"].style.display == DisplayStyle.Flex);
+            Text(f, "Drag to spin", "secchip spinchip");
+            void Redo() { coins.text = $"{g.TotalTips:N0}"; FillGarage(); Turntable.Show(GarageTruck, garageStyle); }
+
+            // The picked style: try it on, then wear, watch or buy (canvas 63).
+            var d = Rewards.Styles.First(x => x.id == garageStyle);
+            var stack = At(Add(f, "gstack"), 16, 368); // the info card, then the set below it at whatever height the card takes
+            var info = Add(stack, "bcard styleinfo");
+            var top = Add(info, "row");
+            var col = Add(top, "grow");
+            Text(col, d.name, "infoname");
+            Text(col, Rewards.Worn == d.id ? "Every truck in your fleet wears it" : Rewards.Owns(d.id) ? "Yours to wear" : "Trying it on your fleet", "infosub");
+            if (!Rewards.Owns(d.id)) Text(top, "NEW", "secchip newchip");
+            else if (Rewards.Worn == d.id) Text(top, "WEARING", "secchip wearchip");
+            Text(info, StyleWhat[d.id], "infowhat");
+            var acts = Add(info, "row infoacts");
+            if (Rewards.Worn == d.id) acts.style.display = DisplayStyle.None; // the WEARING tag says it
+            else if (Rewards.Owns(d.id)) StyleButton(acts, d.id, Redo);
+            else
             {
-                var b = Add(picks, c == garageTruck ? "pick on" : "pick");
-                Art(b, c == "blue" ? "art_truck_blue_long" : $"art_truck_{c}", "pickart");
-                b.RegisterCallback<ClickEvent>(_ =>
-                {
-                    garageTruck = c;
-                    garageDecal = Rewards.On(c);
-                    FillGarage();
-                    Turntable.Show(Model(c));
-                });
+                if (d.price > 0) CoinButton(acts, d.price, () => Rewards.BuyStyle(d.id) && Rewards.Wear(d.id), Redo);
+                if (d.ads > 0) AdButton(acts, $"{Rewards.Progress(d.id)} / {d.ads} ads", () => { if (Rewards.Step(d.id)) Rewards.Wear(d.id); }, Redo);
+                if (d.parts > 0) Text(acts, $"{Rewards.Progress(d.id)}/{d.parts} crate parts", "sbtn soft");
             }
 
-            // The picked decal: try it on, buy it, put it on.
-            var d = Rewards.Decals.First(x => x.name == garageDecal);
-            var on = Rewards.On(garageTruck) == d.name;
-            var owns = Rewards.Owns(d.name);
-            var bar = Add(f, "card row decalbar");
-            Icon(Add(bar, $"tint {d.tint}"), d.icon, "tinticon");
-            var col = Add(bar, "grow");
-            Text(col, d.name, "barname");
-            Text(col, on ? $"On your {garageTruck} truck" : owns ? "Yours to put on" : d.price > 0 ? $"Trying it on your {garageTruck} truck" : "Festival prize", "barsub");
-            void Act(VisualElement btn, Action act) => btn.RegisterCallback<ClickEvent>(_ => { act(); coins.text = $"{g.TotalTips:N0}"; FillGarage(); Turntable.Show(Model(garageTruck)); });
-            if (!on && owns) Act(Text(bar, "Put on", "barbtn green"), () => Rewards.Put(garageTruck, d.name));
-            else if (!owns && d.price > 0 && Wallet.Coins >= d.price)
+            var owned = Rewards.Styles.Count(x => Rewards.Owns(x.id));
+            var sec = Add(stack, "row sec flow");
+            Text(sec, "Night Market set", "sectitle");
+            Text(sec, $"{owned} of {Rewards.Styles.Length}", "secchip");
+            var bar = Add(stack, "row setbar");
+            for (var i = 0; i < Rewards.Styles.Length; i++) Add(bar, i < owned ? "setseg on" : "setseg");
+            Text(stack, owned == Rewards.Styles.Length ? "Set bonus on: +10% coins on every win" : "Finish the set: +10% coins on every win", "setnote");
+            var tiles = Add(stack, "row cards4");
+            foreach (var s in Rewards.Styles)
             {
-                var buy = Add(bar, "row barbtn");
-                Text(buy, "Buy", "barlabel");
-                Add(buy, "coin mid barcoin");
-                Text(buy, $"{d.price}", "barlabel");
-                Act(buy, () => { if (Rewards.BuyDecal(d.name)) Rewards.Put(garageTruck, d.name); });
-            }
-            else if (!owns && d.price > 0) Text(bar, "Get coins", "barbtn grey").RegisterCallback<ClickEvent>(_ => ShowTab("Shop"));
-
-            var grid = Add(f, "row decals");
-            foreach (var (n, ic, tint, price) in Rewards.Decals)
-            {
-                var c = Add(grid, n == garageDecal ? "card decal sel" : "card decal");
-                Icon(Add(c, $"tint {tint}"), ic, "tinticon");
-                Text(c, n, "decalname");
-                if (Rewards.On(garageTruck) == n) Text(c, "On", "decalfoot ok");
-                else if (Rewards.Owns(n)) Text(c, "Owned", "decalfoot");
-                else if (price > 0)
-                {
-                    var p = Add(c, "row decalprice");
-                    Add(p, "coin mid");
-                    Text(p, $"{price}", "decalfoot dark");
-                }
-                else Text(c, "Festival prize", "decalfoot prize");
-                c.RegisterCallback<ClickEvent>(_ =>
-                {
-                    garageDecal = n;
-                    FillGarage();
-                    Turntable.Show(Model(garageTruck), n);
-                });
+                var c = Add(tiles, s.id == garageStyle ? "dcard tile sel" : "dcard tile");
+                Art(Add(c, $"dhead {s.id}"), $"art_style_{s.id}", "dart");
+                Text(c, s.name, "bname tiny");
+                Text(c, Rewards.Worn == s.id ? "On" : Rewards.Owns(s.id) ? "Owned" : s.ads > 0 ? $"{s.price:N0} or ads" : s.parts > 0 ? $"{Rewards.Progress(s.id)}/{s.parts} parts" : $"{s.price:N0} coins",
+                    Rewards.Worn == s.id ? "tilefoot ok" : "tilefoot");
+                var id = s.id;
+                c.OnTap(_ => { garageStyle = id; Redo(); });
             }
         }
+
+        static readonly Dictionary<string, string> StyleWhat = new()
+        {
+            ["classic"] = "The market's own paint, clean and simple",
+            ["neon"] = "Glowing tubes, a dish halo and pink underglow",
+            ["retro"] = "Chequered trim, chrome rails, a bulb marquee",
+            ["lantern"] = "Paper lanterns on the awnings and the roof",
+        };
 
         // ---------- Festival ----------
 
@@ -849,9 +1047,6 @@ namespace SnackJam.Game
             var rush = Stats.Get(Stats.Rush);
             var f = profileFrame;
             f.Clear();
-            var back = Add(f, "round backbtn");
-            Icon(back, "back2", "backicon");
-            back.RegisterCallback<ClickEvent>(_ => ShowHome());
             var head = Add(f, "phead");
             Icon(Add(head, "bigavatar"), "user", "bigavicon");
             Text(head, "Snack Chef", "pname");
@@ -863,7 +1058,7 @@ namespace SnackJam.Game
                 Text(s, v, "factval");
                 Text(s, k, "factkey");
             }
-            bool WorldDone(World w) => chapters.Where(c => c.world == w).All(c => g.Best > c.last);
+            bool WorldDone(World w) => g.Best > chapters.First(c => c.world == w).last; // the first visit: worlds repeat after 60
             var badges = new List<(string name, string icon, bool got)>
             {
                 ("First clear", "tick", PlayerPrefs.GetInt("snackjam.wins") > 0), ("Night done", "moon", WorldDone(World.Night)), ("Beach done", "star", WorldDone(World.Beach)),
@@ -882,15 +1077,14 @@ namespace SnackJam.Game
             Text(set, "SETTINGS", "lbl pad");
             Setting(set, "Sound", () => Feel.SoundOn, v => Feel.SoundOn = v);
             Setting(set, "Music", () => Feel.MusicOn, v => Feel.MusicOn = v);
-            foreach (var (k, v) in new[] { ("Language", "English"), ("Restore purchases", ""), ("Privacy", "") })
-            {
-                var r = Add(set, "row settingrow");
-                Text(r, k, "settingname");
-                Add(r, "spacer");
-                if (v != "") Text(r, v, "settingval");
-                Icon(r, "chev", "chevicon");
-                if (k == "Privacy") r.RegisterCallback<ClickEvent>(_ => Ads.ShowPrivacyOptions(() => { }));
-            }
+            var r = Add(set, "row settingrow"); // ponytail: Language and Restore purchases return with translations and IAP
+            Text(r, "Privacy", "settingname");
+            Add(r, "spacer");
+            Icon(r, "chev", "chevicon");
+            r.OnTap(_ => Ads.ShowPrivacyOptions(() => { }));
+            var back = Add(f, "round backbtn"); // added last: the full-width header above would sit on top of it
+            Icon(back, "back2", "backicon");
+            back.OnTap(_ => ShowHome());
             Show(profile);
         }
 
@@ -902,7 +1096,7 @@ namespace SnackJam.Game
             var sw = Add(r, "switch");
             Add(sw, "knob");
             void Sync() => sw.EnableInClassList("on", get());
-            sw.RegisterCallback<ClickEvent>(_ => { set(!get()); Sync(); });
+            sw.OnTap(_ => { set(!get()); Sync(); });
             Sync();
         }
 
@@ -927,13 +1121,14 @@ namespace SnackJam.Game
             sheet.Clear();
             var close = Add(sheet, "round closebtn");
             Icon(close, "close", "closeicon");
-            close.RegisterCallback<ClickEvent>(_ => ShowHome());
+            close.OnTap(_ => ShowHome());
             Text(sheet, $"{info.Name.ToUpperInvariant()} · {BandName(band).ToUpperInvariant()}", "lbl");
             Text(sheet, $"Level {lv.Id}", "sheettitle");
             var tw = Add(sheet, "row twist");
             var pic = Add(tw, "twistart");
             Art(pic, lv.World == World.Snow ? "art_truck_blue" : "art_truck_red", "twisttruck");
             if (lv.World == World.Snow && isNew) { Add(pic, "twistveil"); Text(pic, "2", "twistnum"); }
+            if (lv.World == World.Canyon && isNew) { Add(pic, "twistshackle"); Add(Add(pic, "twistlock"), "twisthole"); }
             var tt = Add(tw, "grow");
             Text(tt, isNew ? "NEW" : lv.Tutorial != null ? "HEADS UP" : "TODAY", "lbl blue");
             var body = lv.Tutorial ?? sub;
@@ -970,15 +1165,16 @@ namespace SnackJam.Game
             f.Clear();
             if (next.Key == "winter") Flakes(f, new[] { (40, 160), (120, 250), (350, 140), (300, 330), (70, 420), (250, 110), (330, 520) });
             var head = Add(f, "chaphead");
-            Text(head, $"NEW WORLD · CHAPTER {i + 1}", "kickerchip big");
-            Text(head, next.Name, "title chaptitle");
+            var back = Lap(i) > 1; // worlds come round again after level 60, with mixed twists
+            Text(head, back ? $"BACK AGAIN · CHAPTER {i + 1}" : $"NEW WORLD · CHAPTER {i + 1}", "kickerchip big");
+            Text(head, ChapterName(i), "title chaptitle");
             var art = Add(f, "chapisle");
             Alive(art, next.Key);
             art.schedule.Execute(() => art.style.translate = new Translate(0, -2.5f - Mathf.Sin(Time.unscaledTime * Mathf.PI / 2) * 2.5f)).Every(16);
             var c = Add(f, "card row chapcard");
             Text(Add(c, "chapbox"), next.Key == "winter" ? "2" : $"{i + 1}", "chapnum");
             var t = Add(c, "grow");
-            Text(t, next.Twist, "cardname big");
+            Text(t, back ? "Bigger lots, mixed twists" : next.Twist, "cardname big");
             Text(t, $"{nlast - nfirst + 1} levels · {nfirst} to {nlast}", "cardsub");
             Big(f, "Let's go", () => { g.Load(nfirst); ShowIntro(); }, "chapgo");
             Show(chapterView);
