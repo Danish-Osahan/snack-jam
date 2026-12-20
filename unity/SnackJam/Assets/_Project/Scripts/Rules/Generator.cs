@@ -106,6 +106,19 @@ namespace SnackJam.Rules
             return (double)wins / runs;
         }
 
+        /// <summary>
+        /// A padlock that changes nothing is a dud: with the locks taken off, random play must win clearly more often (by 0.06), so
+        /// the locked truck was a move the player wants and has to plan the key for. Level 61 (the lesson) is exempt.
+        /// </summary>
+        public static bool LockMatters(LevelDef level, double rate, int runs, int seed)
+        {
+            var keys = level.Trucks.Select(t => t.LockedBy).ToList();
+            level.Trucks.ForEach(t => t.LockedBy = 0);
+            var open = RandomWinRate(level, runs, seed + 1); // its own dice: the same seed would replay the same taps
+            for (var i = 0; i < keys.Count; i++) level.Trucks[i].LockedBy = keys[i];
+            return open - rate >= 0.06;
+        }
+
         public static string BandFor(double rate) => rate >= 0.8 ? "tutorial" : rate >= 0.4 ? "easy" : rate >= 0.15 ? "medium" : "hard";
 
         /// <summary>Level id, generated: the in-band candidate, or the closest one after the attempt budget.</summary>
@@ -121,7 +134,11 @@ namespace SnackJam.Rules
                 if (level == null) continue;
                 var rate = RandomWinRate(level, runs, seed);
                 if (rate == 0) continue;
-                if (rate >= lo && rate <= hi) return (level, rate, true);
+                if (rate >= lo && rate <= hi)
+                {
+                    if (spec.Locks > 0 && id != CanyonFirst && !LockMatters(level, rate, runs, seed)) continue;
+                    return (level, rate, true);
+                }
                 if (best == null || Math.Abs(rate - mid) < Math.Abs(best.Value.rate - mid)) best = (level, rate);
             }
             // Too hard (or nothing solvable): ease off and try again; the floor keeps late lots from shrinking to nothing.

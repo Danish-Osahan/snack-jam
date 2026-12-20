@@ -43,6 +43,7 @@ namespace SnackJam.Game
         /// <summary>
         /// Background loop for a world, quiet under the effects: 0 night (slow lo-fi plucks and a soft swing),
         /// 1 snow (music-box bells over a gentle waltz-feel bass), 2 beach (steel-drum-ish melody, bouncy bass, shaker),
+        /// 4 canyon (twangy E minor cowboy line, loping bass, woodblock hoofbeats),
         /// anything else the day festival tune. ponytail: each is a generated 32-beat loop (~15-20 s); swap for composed
         /// tracks in a real audio pass.
         /// </summary>
@@ -70,7 +71,7 @@ namespace SnackJam.Game
         {
             public float Bpm, Decay = 9, Bright = 0.25f, Swing;
             public int[] Mel, Bass;
-            public bool Bells, Shaker, Ticks = true;
+            public bool Bells, Shaker, Ticks = true, Clop;
         }
 
         static readonly Song Day = new()
@@ -125,6 +126,19 @@ namespace SnackJam.Game
             Bass = new[] { 41, 41, 46, 46, 48, 48, 41, 41 },
         };
 
+        static readonly Song Canyon = new()
+        {
+            Bpm = 100, Decay = 4, Bright = 0.55f, Swing = 0.15f, Ticks = false, Clop = true,
+            Mel = new[] // E minor pentatonic, a twangy cowboy line over a loping i-VI-VII-i
+            {
+                64, 0, 67, 69, 71, 0, 0, 69,  71, 0, 74, 0, 76, 0, 0, 0,
+                74, 0, 71, 69, 67, 0, 69, 0,  64, 0, 0, 0, 0, 0, 0, 0,
+                76, 0, 74, 0, 71, 0, 74, 76,  79, 0, 76, 0, 74, 0, 0, 0,
+                71, 0, 69, 67, 69, 0, 71, 0,  64, 0, 0, 0, 0, 0, 0, 0,
+            },
+            Bass = new[] { 40, 40, 36, 36, 38, 38, 40, 40 },
+        };
+
         /// <summary>Loudest sample of a world's loop (tests: audible, never clipping).</summary>
         public static float TunePeak(int world)
         {
@@ -138,7 +152,7 @@ namespace SnackJam.Game
 
         static AudioClip Tune(int world)
         {
-            var song = world switch { 0 => Night, 1 => Snow, 2 => Beach, _ => Day };
+            var song = world switch { 0 => Night, 1 => Snow, 2 => Beach, 4 => Canyon, _ => Day };
             var beat = 60 / song.Bpm;
             var n = (int)(32 * beat * Rate);
             var data = new float[n];
@@ -155,11 +169,15 @@ namespace SnackJam.Game
                     var root = song.Bass[bar];
                     if (song == Snow) // waltz feel: root, then a soft chord tone
                         Pluck(data, t0, Hz(b == 0 ? root : root + (b == 2 ? 7 : 12)), beat * 0.9f, b == 0 ? 0.18f : 0.07f, 4, 0.1f, false);
+                    else if (song == Canyon) // lope: root on the beat, fifth on the swung off-beat
+                        Pluck(data, t0 + (b % 2) * beat * (0.5f + song.Swing), Hz(b % 2 == 0 ? root : root + 7), beat * 0.5f, 0.17f, 6, 0.2f, false);
                     else if (song == Beach) // bouncy root-fifth
                         Pluck(data, t0, Hz(b % 2 == 0 ? root : root + 7), beat * 0.6f, 0.17f, 8, 0.2f, false);
                     else
                         Pluck(data, t0, Hz(root), beat * 0.9f, b % 2 == 0 ? 0.2f : 0.12f, song == Night ? 2.5f : 4, 0.15f, false);
                     if (song.Ticks && b % 2 == 1) Pluck(data, t0, Hz(root + 19), 0.12f, 0.05f, 30, 0.25f, false);
+                    if (song.Clop) // hoofbeats: two woodblock clicks a beat, high then low
+                        for (var h = 0; h < 2; h++) Pluck(data, t0 + h * beat * (0.5f + song.Swing), h == 0 ? 1760 : 1320, 0.05f, 0.045f, 70, 0, false);
                     if (song.Shaker) for (var h = 0; h < 2; h++) Hiss(data, t0 + h * beat / 2, 0.06f, h == 1 ? 0.05f : 0.025f);
                     if (song == Night && b == 2) Hiss(data, t0, 0.12f, 0.03f); // brushed snare
                 }

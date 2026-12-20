@@ -353,7 +353,7 @@ namespace SnackJam.Tests
         }
 
         /// <summary>Every level a few moves in, for a look review (contact sheet: unity/captures/all_NN.png).</summary>
-        [UnityTest]
+        [UnityTest, Timeout(900_000)]
         public IEnumerator AllLevelsLook()
         {
             AudioListener.volume = 0;
@@ -362,7 +362,7 @@ namespace SnackJam.Tests
             var game = Object.FindFirstObjectByType<SnackJamGame>();
             yield return null;
             Time.timeScale = 4;
-            foreach (var id in Levels.All())
+            foreach (var id in Levels.All().Where(id => id <= Generator.CuratedLevels + 4)) // the 2000 generated levels are covered by LevelAudit
             {
                 game.Load(id);
                 yield return null;

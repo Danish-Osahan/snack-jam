@@ -89,7 +89,7 @@ namespace SnackJam.Game
         /// </summary>
         void OnApplicationPause(bool paused)
         {
-            if (paused) { leftAt = Time.realtimeSinceStartup; return; }
+            if (paused) { leftAt = Time.realtimeSinceStartup; PlayerPrefs.Save(); return; } // mobile OSes kill suspended apps without a quit
             if (hud != null && Best > Menus.TutorialLevels && Time.realtimeSinceStartup - leftAt > AwayForHome) hud.Menus.ShowHome();
         }
 
@@ -299,7 +299,7 @@ namespace SnackJam.Game
             queueLight.transform.position = new Vector3(0, 5, board.CrowdZ - 1.8f);
             queueLight.intensity = day ? 0 : 0.8f * 30f;
             crowd.Reset(Crowd);
-            Feel.Music(board.W.World switch { World.Snow => 1, World.Beach or World.Canyon => 2, _ => board.W.Day ? 3 : 0 }); // ponytail: Canyon borrows the beach loop until it has its own
+            Feel.Music(board.W.World switch { World.Snow => 1, World.Beach => 2, World.Canyon => 4, _ => board.W.Day ? 3 : 0 });
             Frame();
         }
 
@@ -550,6 +550,7 @@ namespace SnackJam.Game
                 PlayerPrefs.SetInt(WinsKey, PlayerPrefs.GetInt(WinsKey) + 1);
                 if (CrateProgress == 0) Rewards.AddCrate();
                 if (HasNextLevel) PlayerPrefs.SetInt(BestKey, Mathf.Max(Best, LevelId + 1));
+                PlayerPrefs.Save(); // a win's coins, crate step and unlocked level must survive the app being killed
                 if (Best > Menus.TutorialLevels) Ads.Start();
                 crowd.Cheer();
                 Feel.Play("win");

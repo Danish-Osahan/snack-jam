@@ -26,6 +26,25 @@ public static class LevelPacks
         var from = int.TryParse(Environment.GetEnvironmentVariable("PACK_FROM"), out var f) ? f : int.MaxValue;
         Directory.CreateDirectory(Path.Combine(Root, "Packs"));
         var chains = ReadChains();
+        // ONLY=61-100: regenerate just these levels inside their packs (more random-play runs, so bands are measured tighter).
+        if (Environment.GetEnvironmentVariable("ONLY") is { } only)
+        {
+            var r = only.Split('-').Select(int.Parse).ToArray();
+            for (var id = r[0]; id <= r[1]; id++)
+            {
+                var file = Path.Combine(Root, "Packs", $"pack-{(id - Generator.CuratedLevels - 1) / Levels.PackSize + 1:00}.txt");
+                var lines = File.ReadAllLines(file);
+                var (level, rate, inBand) = Generator.Generate(id, Generator.SpecFor(id), 300, 600);
+                level.Band = Generator.BandFor(rate) == "tutorial" ? "easy" : Generator.BandFor(rate);
+                lines[(id - Generator.CuratedLevels - 1) % Levels.PackSize] = Levels.ToJson(level);
+                File.WriteAllText(file, string.Join("\n", lines) + "\n");
+                chains[id] = Solver.BestChain(GameController.FromLevel(level), Crowd.Start(level.Trucks.Select(t => t.Color), id), 15_000);
+                Debug.Log($"[packs] level {id}: {level.Band} {rate:F2}{(inBand ? "" : " OFF-BAND")}");
+            }
+            WriteChains(chains);
+            AssetDatabase.Refresh();
+            return;
+        }
         for (var k = 1; k <= packs; k++)
         {
             var file = Path.Combine(Root, "Packs", $"pack-{k:00}.txt");
