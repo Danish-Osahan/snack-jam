@@ -91,6 +91,7 @@ namespace SnackJam.Game
                 if (chapters.Count > 0 && chapters[^1].world == w) chapters[^1] = (w, chapters[^1].first, id);
                 else chapters.Add((w, id, id));
             }
+            Trails.EarnWorlds(WorldDone); // saves from before world trails existed get theirs
 
             // ---------- Shell: one page at a time, the shared header and tab bar on top ----------
             shell = Screen(root, "shell");
@@ -158,7 +159,7 @@ namespace SnackJam.Game
                 b.style.left = x;
                 b.style.top = y;
                 Add(b, "bubtail");
-                Art(b, $"dish_{c}", "bubdish");
+                homeDishes.Add((Art(b, $"dish_{c}", "bubdish"), c));
                 bubbles.Add(b);
             }
             homeFrame.schedule.Execute(() =>
@@ -183,7 +184,7 @@ namespace SnackJam.Game
             journeyList.AddToClassList("journeylist");
 
             // ---------- Shop, Garage, Festival (canvas TabShop, TabGarage, TabFestival): filled when shown ----------
-            shopFrame = ScrollFrame(pages["Shop"], 770); // last row: trails
+            shopFrame = ScrollFrame(pages["Shop"], 1440); // last rows: world trails
             garageFrame = ScrollFrame(pages["Garage"], 784);
             festFrame = ScrollFrame(pages["Festival"], 670);
 
@@ -262,6 +263,11 @@ namespace SnackJam.Game
         }
 
         public void Hide() => Show(null);
+
+        readonly List<(VisualElement, string)> homeDishes = new();
+
+        /// <summary>UI icon of a dish slot in a world: Night keeps dish_red, the others dish_beach_red and so on.</summary>
+        static string DishArt(string c, World w) => w == World.Night ? $"dish_{c}" : $"dish_{w.ToString().ToLower()}_{c}";
 
         static VisualElement Art(VisualElement parent, string name, string classes)
         {
@@ -412,6 +418,7 @@ namespace SnackJam.Game
         int Chapter(int id) => Mathf.Max(0, chapters.FindIndex(c => id >= c.first && id <= c.last));
         int Done => Mathf.Clamp(g.Best - 1, 0, chapters[^1].last);
         int Finished => chapters.Count(c => g.Best > c.last);
+        bool WorldDone(World w) => chapters.Any(c => c.world == w) && g.Best > chapters.First(c => c.world == w).last; // first visit only
         WorldInfo Here => Preview != null ? Worlds.Values.First(v => v.Key == Preview) : Worlds[chapters[Chapter(g.Best)].world];
 
         /// <summary>Debug builds only: launch with "-world beach" to see that world's splash and island. Null otherwise.</summary>
@@ -631,6 +638,7 @@ namespace SnackJam.Game
                 var lid = id;
                 if (id <= best) n.OnTap(_ => Play(lid));
             }
+            foreach (var (e, slot) in homeDishes) e.style.backgroundImage = Resources.Load<Texture2D>($"UI/{DishArt(slot, Levels.WorldOf(best))}");
             playSub.text = fresh ? $"Level {best} · New: {info.Twist.ToLowerInvariant()}" : $"Level {best}";
         }
 
@@ -810,7 +818,7 @@ namespace SnackJam.Game
             // Trails (canvas 66): each card drives its trail live; tap the picture for the preview sheet (canvas 68).
             Section(f, "Trails", "Power up your clean chain", 552);
             var trails = At(Add(f, "row cards3 even"), 11, 580);
-            foreach (var d in Trails.All.Skip(1))
+            foreach (var d in Trails.All.Skip(1).Where(x => !Trails.Earned.ContainsKey(x.id)))
             {
                 var c = Add(trails, Trails.Worn == d.id ? "dcard sel" : "dcard");
                 var head = Add(c, "dhead trailhead");
@@ -822,6 +830,28 @@ namespace SnackJam.Game
                 Add(c, "grow");
                 TrailButton(c, d.id, () => ShowTab("Shop"));
             }
+
+            // World trails (canvas 72): one per world, earned by finishing its first chapter. Looks only.
+            Section(f, "World trails", "Earned by playing", 800);
+            var world = Trails.All.Where(x => Trails.Earned.ContainsKey(x.id)).ToList();
+            for (var r = 0; r * 3 < world.Count; r++)
+            {
+                var row = At(Add(f, "row cards3 even"), 11, 828 + r * 200);
+                for (var j = 0; j < 3; j++)
+                {
+                    if (r * 3 + j >= world.Count) { Add(row, "dcard").style.visibility = Visibility.Hidden; continue; } // keeps the last row's cards the same width
+                    var d = world[r * 3 + j];
+                    var c = Add(row, Trails.Worn == d.id ? "dcard sel" : "dcard");
+                    var head = Add(c, "dhead trailhead");
+                    TrailShow.Attach(Add(head, "trailart"), d.id, ShopShowing);
+                    Icon(Add(head, "playchip"), "play", "playchipicon");
+                    head.OnTap(_ => ShowTrail(d.id));
+                    Text(c, (Trails.Gold(d.id) ? "Gold " : "") + d.name, "bname small");
+                    Text(c, d.perk, "tperk");
+                    Add(c, "grow");
+                    TrailButton(c, d.id, () => ShowTab("Shop"));
+                }
+            }
         }
 
         bool ShopShowing() => shell.style.display == DisplayStyle.Flex && pages["Shop"].style.display == DisplayStyle.Flex;
@@ -832,6 +862,7 @@ namespace SnackJam.Game
             var d = Trails.All.First(x => x.id == id);
             if (Trails.Worn == id) Text(c, "On", "sbtn free");
             else if (Trails.Owns(id)) Text(c, "Wear", "sbtn claim").OnTap(_ => { Trails.Wear(id); after(); });
+            else if (Trails.Earned.ContainsKey(id)) Text(c, "Locked", "sbtn soft");
             else if (Wallet.Coins >= d.price) CoinButton(c, d.price, () => Trails.Buy(id), after);
             else AdButton(c, $"{Trails.Progress(id)} / {d.ads}", () => Trails.Step(id), after);
         }
@@ -850,7 +881,9 @@ namespace SnackJam.Game
             foreach (var (badge, head, rest) in new[]
                      {
                          ("1", "Serve trucks clean.", "From bronze the trail flies, and grows to a blaze at gold."),
-                         ("+", "Its perk:", d.perk.Substring(0, 1).ToLower() + d.perk[1..] + "."),
+                         Trails.Earned.TryGetValue(id, out var ew)
+                             ? ("+", "Looks only.", $"Earned by finishing {Worlds[ew].Name}'s first chapter.")
+                             : ("+", "Its perk:", d.perk.Substring(0, 1).ToLower() + d.perk[1..] + "."),
                          ("★", Trails.Gold(id) ? "Gold earned." : "Hit a gold chain wearing it", Trails.Gold(id) ? "You turned it gold." : "to turn it gold. Can't be bought."),
                      })
             {
@@ -862,6 +895,7 @@ namespace SnackJam.Game
             void Again() { ShowTab("Shop"); ShowTrail(id); }
             if (Trails.Worn == id) Text(acts, "Wearing", "sbtn free");
             else if (Trails.Owns(id)) Text(acts, "Wear", "sbtn claim").OnTap(_ => { Trails.Wear(id); Again(); });
+            else if (Trails.Earned.TryGetValue(id, out var lw)) Text(acts, $"Finish {Worlds[lw].Name} to earn", "sbtn soft");
             else
             {
                 AdButton(acts, $"Watch · {Trails.Progress(id)} / {d.ads}", () => Trails.Step(id), Again);
@@ -1014,7 +1048,7 @@ namespace SnackJam.Game
             f.Clear();
             var week = Stats.ThisWeek;
             var banner = Add(f, "card banner");
-            foreach (var (c, cls) in new[] { ("red", "bd1"), ("yellow", "bd2"), ("blue", "bd3") }) Art(banner, $"dish_{c}", $"bannerdish {cls}");
+            foreach (var (c, cls) in new[] { ("red", "bd1"), ("yellow", "bd2"), ("blue", "bd3") }) Art(banner, DishArt(c, Levels.WorldOf(g.Best)), $"bannerdish {cls}");
             Text(banner, "THIS WEEK", "lbl light");
             Text(banner, Here.Feast, "bannertitle");
             Text(banner, "Serve orders in any level. Most served wins.", "bannertext");
@@ -1194,6 +1228,8 @@ namespace SnackJam.Game
             var t = Add(c, "grow");
             Text(t, back ? "Bigger lots, mixed twists" : next.Twist, "cardname big");
             Text(t, $"{nlast - nfirst + 1} levels · {nfirst} to {nlast}", "cardsub");
+            foreach (var id in Trails.EarnWorlds(WorldDone)) // the world just finished hands over its trail
+                Text(f, $"New trail earned: {Trails.Name(id)}! Wear it from the Shop.", "chaptrail");
             Big(f, "Let's go", () => { g.Load(nfirst); ShowIntro(); }, "chapgo");
             Show(chapterView);
         }

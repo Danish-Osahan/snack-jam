@@ -111,3 +111,5 @@ The work list lives in **`docs/BOARD.md`** (tickets SJ-n: To do / In progress / 
 ### Ship blockers
 - Android build and test.
 - Domain (privacy policy / support URL), real AdMob IDs, store listings, playtest with 10 people.
+
+- **2026-12-22 (later)**: SJ-38 teach 'serve NEXT first' (level-3 tip, skip popup + NEXT shake, honest lose tip); commit `119b8e6` pushed to personal origin; SJ-5 already true; SJ-37 world dishes on Home and Festival; SJ-3 seven world trails earned by finishing each world (shop section, chapter-screen line). See docs/BOARD.md.

@@ -4,6 +4,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.UIElements;
+using SnackJam.Rules;
 
 namespace SnackJam.Game
 {
@@ -21,7 +22,31 @@ namespace SnackJam.Game
             ("sprinkles", "Sprinkles", 1200, 5, "Chain survives one tray wait"),
             ("popcorn", "Popcorn", 1500, 5, "A silver chain fills a crate step"),
             ("stars", "Lucky Stars", 1800, 5, "A gold chain pays ×3, not ×2"),
+            // World trails (canvas 72): earned by finishing the world's first chapter, never sold, looks only.
+            ("shells", "Seashells", 0, 0, "Earned in Beach"),
+            ("flakes", "Snowflakes", 0, 0, "Earned in Winter Fair"),
+            ("fluff", "Dandelion Fluff", 0, 0, "Earned in City Park"),
+            ("dust", "Desert Dust", 0, 0, "Earned in Red Canyon"),
+            ("petals", "Petals", 0, 0, "Earned in Blossom Garden"),
+            ("bubbles", "Bubbles", 0, 0, "Earned in Harbour"),
+            ("leaves", "Autumn Leaves", 0, 0, "Earned in Harvest Farm"),
         };
+
+        /// <summary>World trails and the world whose first chapter earns each.</summary>
+        public static readonly Dictionary<string, World> Earned = new()
+        {
+            ["shells"] = World.Beach, ["flakes"] = World.Snow, ["fluff"] = World.Park, ["dust"] = World.Canyon,
+            ["petals"] = World.Blossom, ["bubbles"] = World.Harbour, ["leaves"] = World.Harvest,
+        };
+
+        /// <summary>Grants every world trail whose world is done; returns the ids new this call.</summary>
+        public static List<string> EarnWorlds(Func<World, bool> done)
+        {
+            var got = Earned.Where(e => !Owns(e.Key) && done(e.Value)).Select(e => e.Key).ToList();
+            foreach (var id in got) PlayerPrefs.SetInt(OwnKey(id), 1);
+            if (got.Count > 0) PlayerPrefs.Save();
+            return got;
+        }
 
         public const string WornKey = "snackjam.trail.on";
         public static string OwnKey(string id) => $"snackjam.trail.{id}";
@@ -176,6 +201,28 @@ namespace SnackJam.Game
             new(0x6B, 0xD6, 0x8A, 255), new(0xFF, 0xFF, 0xFF, 255), new(0xB9, 0x8A, 0xFF, 255),
         };
 
+        static readonly Color32[] ShellColours = { new(0xFF, 0xE3, 0xD3, 255), new(0xFF, 0xB8, 0xA1, 255), new(0xFF, 0xF4, 0xE0, 255) };
+        static readonly Color32[] DustColours = { new(0xD9, 0x8B, 0x5F, 255), new(0xE8, 0xB0, 0x86, 255), new(0xF2, 0xCF, 0xA8, 255) }; // sandy, not brick: reads as dust
+        static readonly Color32[] PetalColours = { new(0xE8, 0x57, 0x7E, 255), new(0xF5, 0x8F, 0xB0, 255), new(0xFF, 0xF0, 0xF4, 255) }; // a deep rose so they read on a pink truck
+        static readonly Color32[] LeafColours = { new(0xB2, 0x3A, 0x2A, 255), new(0xF0, 0xA0, 0x30, 255), new(0x8A, 0x9A, 0x3A, 255) };
+        static readonly Color32[] BubbleColours = { new(0x6F, 0xC8, 0xFF, 255), new(0x7F, 0xE6, 0xE0, 255), new(0xA8, 0xD8, 0xFF, 255) };
+        static Color32 Pick(Color32[] c) => c[UnityEngine.Random.Range(0, c.Length)];
+
+        static Mesh flake;
+
+        /// <summary>A six-arm snowflake, 1 across: three thin bars crossed at 60°.</summary>
+        static Mesh Flake()
+        {
+            if (flake != null) return flake;
+            var cube = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+            var parts = new CombineInstance[3];
+            for (var i = 0; i < 3; i++)
+                parts[i] = new CombineInstance { mesh = cube, transform = Matrix4x4.TRS(Vector3.zero, Quaternion.Euler(0, 0, i * 60), new Vector3(1f, 0.14f, 0.14f)) };
+            flake = new Mesh();
+            flake.CombineMeshes(parts);
+            return flake;
+        }
+
         /// <summary>One bit of trail id at a truck's rear, thrown back along drift. Heat 0..1 makes it bigger.</summary>
         public static void Throw(string id, bool gold, Vector3 at, Vector3 back, float s, float heat, int layer)
         {
@@ -197,6 +244,36 @@ namespace SnackJam.Game
                 case "stars":
                     Fx.Bit(PrimitiveType.Quad, Star(), at + jitter, (back * 1.5f + up * UnityEngine.Random.Range(0.3f, 0.8f)) * s,
                         Vector3.one * UnityEngine.Random.Range(0.16f, 0.22f) * s * (1 + heat * 0.5f), gold ? Gold32 : new Color32(0xFF, 0xD1, 0x66, 255), 1f, layer, 0.6f, true);
+                    break;
+                case "shells":
+                    Fx.Bit(PrimitiveType.Sphere, null, at + jitter, (back * 1.3f + up * UnityEngine.Random.Range(0.5f, 1.1f) + jitter) * s,
+                        new Vector3(0.16f, 0.06f, 0.13f) * s * (1 + heat * 0.4f), gold ? Gold32 : Pick(ShellColours), 1f, layer, gold ? 0.6f : 0.15f, true, arc: true);
+                    break;
+                case "flakes":
+                    Fx.Bit(PrimitiveType.Quad, Flake(), at + jitter, (back * 1.4f + up * UnityEngine.Random.Range(0.3f, 0.9f) + jitter) * s,
+                        Vector3.one * UnityEngine.Random.Range(0.16f, 0.22f) * s * (1 + heat * 0.5f), gold ? Gold32 : new Color32(0xF4, 0xFA, 0xFF, 255), 1.1f, layer, 0.5f, true);
+                    break;
+                case "fluff": // floats up and away, slower than the rest
+                    Fx.Bit(PrimitiveType.Sphere, null, at + jitter, (back * 1.1f + up * UnityEngine.Random.Range(0.9f, 1.5f) + jitter * 2) * s,
+                        Vector3.one * UnityEngine.Random.Range(0.09f, 0.14f) * s * (1 + heat * 0.4f), gold ? Gold32 : new Color32(0xFF, 0xFF, 0xF6, 255), 1.4f, layer, gold ? 0.6f : 0.35f, false);
+                    break;
+                case "dust": // low red swirls, now and then a tumbleweed rolls out
+                    var weed = UnityEngine.Random.value < 0.08f;
+                    Fx.Bit(PrimitiveType.Sphere, null, at + jitter + Vector3.down * 0.2f * s, (back * 1.4f + up * (weed ? 0.15f : UnityEngine.Random.Range(0.1f, 0.4f)) + jitter) * s,
+                        Vector3.one * (weed ? 0.24f : UnityEngine.Random.Range(0.06f, 0.11f)) * s * (1 + heat * 0.4f),
+                        gold ? Gold32 : weed ? new Color32(0x8A, 0x5A, 0x3B, 255) : Pick(DustColours), weed ? 1.2f : 0.8f, layer, gold ? 0.6f : 0.1f, weed);
+                    break;
+                case "petals":
+                    Fx.Bit(PrimitiveType.Sphere, null, at + jitter, (back * 1.3f + up * UnityEngine.Random.Range(0.5f, 1.1f) + jitter * 2) * s,
+                        new Vector3(0.19f, 0.03f, 0.13f) * s * (1 + heat * 0.4f), gold ? Gold32 : Pick(PetalColours), 1.2f, layer, gold ? 0.6f : 0.2f, true);
+                    break;
+                case "bubbles":
+                    Fx.Bit(PrimitiveType.Sphere, null, at + jitter, (back * 0.8f + up * UnityEngine.Random.Range(1.1f, 1.8f) + jitter) * s,
+                        Vector3.one * UnityEngine.Random.Range(0.08f, 0.24f) * s * (1 + heat * 0.4f), gold ? Gold32 : Pick(BubbleColours), 1.3f, layer, 0.9f, false); // sky-blue and aqua, rising: never white like fluff
+                    break;
+                case "leaves":
+                    Fx.Bit(PrimitiveType.Cube, null, at + jitter, (back * 1.3f + up * UnityEngine.Random.Range(0.5f, 1.0f) + jitter * 2) * s,
+                        new Vector3(0.16f, 0.02f, 0.11f) * s * (1 + heat * 0.4f), gold ? Gold32 : Pick(LeafColours), 1.2f, layer, gold ? 0.6f : 0.15f, true, arc: true);
                     break;
                 default: // puffs
                     Fx.Bit(PrimitiveType.Sphere, null, at, (back * 1.2f + up * 0.35f + jitter) * s,
@@ -253,13 +330,13 @@ namespace SnackJam.Game
         /// <summary>Shows trail id's lane in el while visible() holds.</summary>
         public static void Attach(VisualElement el, string id, Func<bool> visible)
         {
-            if (!lanes.ContainsKey(id)) Build(id, lanes.Count);
+            if (!lanes.ContainsKey(id)) Build(id, lanes.Count, Trails.Earned.ContainsKey(id));
             el.style.backgroundImage = Background.FromRenderTexture(lanes[id].rt);
             showing[id] = visible;
             el.schedule.Execute(() => { if (lanes[id].cam) lanes[id].cam.enabled = showing[id](); }).Every(100);
         }
 
-        static void Build(string id, int k)
+        static void Build(string id, int k, bool small) // small: world-trail cards, a quarter of the texture memory
         {
             var root = new GameObject($"TrailLane_{id}").transform;
             root.position = new Vector3(60 + k * 40, -600, 0);
@@ -280,7 +357,8 @@ namespace SnackJam.Game
             trail.Blaze = true;
             trail.Treadmill = true;
 
-            var rt = new RenderTexture(640, 360, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+            var rt = small ? new RenderTexture(320, 180, 24, RenderTextureFormat.ARGB32) { antiAliasing = 2 }
+                : new RenderTexture(640, 360, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
             var cam = new GameObject("TrailCam").AddComponent<Camera>();
             cam.transform.SetParent(root, false);
             // Front three-quarter from above, the road running up to the right behind the truck (as the canvas clip).

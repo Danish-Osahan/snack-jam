@@ -202,6 +202,13 @@ namespace SnackJam.Tests
                 yield return new WaitForSeconds(0.3f);
                 yield return Capture(game, $"menu_tab_{tab.ToLowerInvariant()}");
             }
+            foreach (var id in new[] { "shells", "petals" }) // world trails: Beach is done at level 21, Blossom is not
+            {
+                game.Hud.Menus.ShowTab("Shop");
+                game.Hud.Menus.ShowTrail(id);
+                yield return new WaitForSeconds(1.2f);
+                yield return Capture(game, $"menu_trail_{id}");
+            }
             game.Hud.Menus.ShowProfile();
             yield return new WaitForSeconds(0.3f);
             yield return Capture(game, "menu_profile");

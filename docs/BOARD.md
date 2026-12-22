@@ -4,7 +4,7 @@ One ticket per line: `SJ-n · title · notes`. Move the line between columns; ne
 Anything agreed or raised in chat gets a ticket here before the topic changes. Newest done on top.
 Long history stays in `docs/PROGRESS.md`; this file is the work list.
 
-**Next number:** SJ-39
+**Next number:** SJ-40
 
 ## In progress
 
@@ -13,11 +13,7 @@ Long history stays in `docs/PROGRESS.md`; this file is the work list.
 ## To do
 
 ### Now (next up, in order)
-- SJ-3 · **More trails: one per world** · petals (Blossom), snowflakes (Winter), bubbles (Harbour), leaves (Harvest)… Shop never runs dry. Canvas design first. Procedural, ~0 MB.
 - SJ-4 · **Device check: world palettes** · dusty Canyon and amber Harvest trucks sit close to their warm ground; check on a phone in daylight.
-- SJ-5 · **Hide shop coin packs while IAP is off** · no dead store buttons at review.
-- SJ-37 · Home bubbles and banner art show Night's dishes · use the current chapter world's icons (small).
-- SJ-6 · **Commit current work** · worlds, rope, audio, 2060 levels, audit, ad fixes, tester bugs, tint switch, palettes. Owner says when; never push.
 
 ### Levels
 - SJ-7 · Lesson levels 141 (ferry) and 181 (tractor): make the lesson twist matter.
@@ -54,6 +50,11 @@ Long history stays in `docs/PROGRESS.md`; this file is the work list.
 
 ## Done
 
+- SJ-39 · World trails polish (2026-12-22) · bubbles sky-blue/aqua and rising (no longer like fluff), petals deep rose and bigger, dust half size and sandy. Checked on simulator.
+- SJ-3 · World trails (2026-12-22) · 7 trails (Seashells, Snowflakes, Dandelion Fluff, Desert Dust, Petals, Bubbles, Autumn Leaves; canvas 72): earned by finishing each world's first chapter (old saves get theirs on launch), never sold, looks only, gold rule unchanged. Chapter screen says "New trail earned". Shop "World trails" section; small 320×180 previews (~1 MB GPU each). Data +16 KB. EditMode 224/224 (new earn test), PlayMode 23/23, checked on simulator.
+- SJ-37 · World dishes on Home and Festival (2026-12-22) · Home bubbles and the Festival banner use the icons of the world you're on.
+- SJ-6 · Commit + push (2026-12-22) · `119b8e6` on rules-v2, pushed to the personal origin.
+- SJ-5 · Coin packs hidden (2026-12-22) · already true: no screen shows real-money prices (shop = ad gift, coin boosters, trails). `Store.Connect` still runs, harmless.
 - SJ-38 · Teach 'serve NEXT first' (2026-12-22) · level 3 tutorial line (via `SPECS`, regenerated + exported; only level 3 changed); skip float reads 'Skipped the line -1/-2' and the NEXT bubble shakes 0.5 s; lose tip names line order only on window levels, else 'park trucks whose dish is ready to take'. Web 189/189, EditMode 223/223, PlayMode 23/23. Size: 0.
 - SJ-36 · ×3 badge covered NEXT (2026-12-22) · `.mult` moved to the bubble's bottom-right.
 - SJ-35 · Bigger 'now serving' dish (2026-12-22) · pickup serving 2.0 → 2.4×, its lit plate wider and brighter. Kitchen size unchanged (lot keeps its room).

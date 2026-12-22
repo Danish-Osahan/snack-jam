@@ -30,6 +30,19 @@ namespace SnackJam.Tests
         }
 
         [Test]
+        public void WorldTrailsComeFromFinishedWorldsOnly()
+        {
+            Assert.That(Trails.Earned.Keys.All(id => Trails.All.Any(t => t.id == id && t.price == 0 && t.ads == 0)), "world trails are never sold");
+            Assert.That(Trails.Owns("petals"), Is.False);
+            Assert.That(Trails.Buy("petals"), Is.False);
+            var got = Trails.EarnWorlds(w => w == SnackJam.Rules.World.Beach || w == SnackJam.Rules.World.Blossom);
+            Assert.That(got, Is.EquivalentTo(new[] { "shells", "petals" }));
+            Assert.That(Trails.Owns("petals") && !Trails.Owns("leaves"));
+            Assert.That(Trails.Worn, Is.EqualTo("puffs"), "earning does not swap the worn trail");
+            Assert.That(Trails.EarnWorlds(_ => true), Has.No.Member("petals"), "each is earned once");
+        }
+
+        [Test]
         public void PuffsAreFreeAndOnByDefault()
         {
             Assert.That(Trails.Worn, Is.EqualTo("puffs"));
