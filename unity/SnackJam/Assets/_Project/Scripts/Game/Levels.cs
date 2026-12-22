@@ -11,10 +11,11 @@ namespace SnackJam.Game
     /// </summary>
     public static class Levels
     {
-        [Serializable] class TruckFile { public int x, y, capacity, length = 1, frozen, lockedBy; public bool hidden; public string facing, color; }
+        [Serializable] class TruckFile { public int x, y, capacity, length = 1, frozen, lockedBy, tiedTo; public bool hidden; public string facing, color; }
         [Serializable] class TideFile { public int rows, period; }
         [Serializable] class CellFile { public int x, y; }
         [Serializable] class GateFile { public int x, y, opens; }
+        [Serializable] class TractorFile { public int x, y; public string facing; }
         [Serializable] class ColumnFile { public string[] cells; }
         [Serializable]
         class LevelFile
@@ -26,6 +27,9 @@ namespace SnackJam.Game
             public TruckFile[] trucks;
             public CellFile[] blockers;
             public GateFile[] gates;
+            public TractorFile[] tractors;
+            /// <summary>Harbour ferry side (N/E/S/W), or empty.</summary>
+            public string ferry;
             public ColumnFile[] sand;
         }
 
@@ -83,11 +87,13 @@ namespace SnackJam.Game
             tide = l.TideRows > 0 ? new TideFile { rows = l.TideRows, period = l.TidePeriod } : null,
             trucks = l.Trucks.Select(t => new TruckFile
             {
-                x = t.X, y = t.Y, capacity = t.Capacity, length = t.Length, frozen = t.Frozen, hidden = t.Hidden, lockedBy = t.LockedBy,
+                x = t.X, y = t.Y, capacity = t.Capacity, length = t.Length, frozen = t.Frozen, hidden = t.Hidden, lockedBy = t.LockedBy, tiedTo = t.TiedTo,
                 facing = t.Facing.ToString(), color = t.Color.Name(),
             }).ToArray(),
             blockers = l.Blockers.Select(b => new CellFile { x = b.X, y = b.Y }).ToArray(),
             gates = l.Gates.Select(g => new GateFile { x = g.X, y = g.Y, opens = g.Opens }).ToArray(),
+            tractors = l.Tractors.Select(t => new TractorFile { x = t.X, y = t.Y, facing = t.Facing.ToString() }).ToArray(),
+            ferry = l.Ferry?.ToString(),
             sand = l.Sand.Select(c => new ColumnFile { cells = c.Select(d => d.Name()).ToArray() }).ToArray(),
         });
 
@@ -117,7 +123,10 @@ namespace SnackJam.Game
                     Frozen = t.frozen,
                     Hidden = t.hidden,
                     LockedBy = t.lockedBy,
+                    TiedTo = t.tiedTo,
                 }).ToList(),
+                Ferry = string.IsNullOrEmpty(f.ferry) ? null : Enum.Parse<Facing>(f.ferry),
+                Tractors = (f.tractors ?? Array.Empty<TractorFile>()).Select(t => (t.x, t.y, Enum.Parse<Facing>(t.facing))).ToList(),
                 Gates = (f.gates ?? Array.Empty<GateFile>()).Select(g => (g.x, g.y, g.opens)).ToList(),
                 Blockers = (f.blockers ?? Array.Empty<CellFile>()).Select(b => (b.x, b.y)).ToList(),
                 Sand = f.sand.Select(c => c.cells.Select(Dishes.Parse).ToList()).ToList(),

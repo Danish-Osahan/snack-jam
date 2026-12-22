@@ -76,6 +76,24 @@ namespace SnackJam.Game
             return true;
         }
 
+        // ---------- Free boosters (Shop): a rewarded ad for a tray or hint, capped so ads don't replace coins ----------
+
+        public const string FreeKey = "snackjam.freebooster", FreeDayKey = "snackjam.freebooster.day";
+        public const int FreeBoostersADay = 3;
+        public static int FreeLeft(DateTime today) => PlayerPrefs.GetString(FreeDayKey) == Stamp(today) ? FreeBoostersADay - PlayerPrefs.GetInt(FreeKey) : FreeBoostersADay;
+
+        /// <summary>Call after the ad was watched to the reward.</summary>
+        public static bool FreeBooster(DateTime today, Wallet.Item item)
+        {
+            var left = FreeLeft(today);
+            if (left == 0) return false;
+            PlayerPrefs.SetString(FreeDayKey, Stamp(today));
+            PlayerPrefs.SetInt(FreeKey, FreeBoostersADay - left + 1);
+            Wallet.Give(item);
+            PlayerPrefs.Save();
+            return true;
+        }
+
         // ---------- Crates ----------
 
         public static int Crates => PlayerPrefs.GetInt(CratesKey);

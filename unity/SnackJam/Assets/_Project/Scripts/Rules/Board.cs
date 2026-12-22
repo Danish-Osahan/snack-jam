@@ -13,9 +13,14 @@ namespace SnackJam.Rules
             public Facing Facing;
             /// <summary>Id of the truck carrying this one's key, or null.</summary>
             public string Key;
+            /// <summary>Id of the truck tied to this one, or null.</summary>
+            public string Tie;
         }
 
-        public enum Block { None, Blocked, Frozen, Flooded, Gated, Locked }
+        public enum Block { None, Blocked, Frozen, Flooded, Gated, Locked, Ferry }
+
+        /// <summary>The ferry sails when this many trucks are aboard, and is back after this many more trucks have left by road.</summary>
+        public const int FerryHolds = 2, FerryAwayFor = 2;
 
         public readonly int Width, Height;
         readonly HashSet<(int, int)> blockers;
@@ -23,19 +28,25 @@ namespace SnackJam.Rules
         List<Body> trucks;
         readonly int tideRows, tidePeriod;
         readonly List<(int X, int Y, int Opens)> gates;
+        readonly Facing? ferry;
+        int ferryLoad, ferryBack;
+        List<(int X, int Y, Facing Facing)> tractors;
 
         /// <summary>Trucks that have left the lot. Snow thaws and the tide turns on this count.</summary>
         public int Exits { get; private set; }
 
         public ParkingGrid(int width, int height, IEnumerable<(int X, int Y)> blockers, IEnumerable<TruckState> trucks,
-            int tideRows = 0, int tidePeriod = 0, List<(int X, int Y, int Opens)> gates = null)
+            int tideRows = 0, int tidePeriod = 0, List<(int X, int Y, int Opens)> gates = null, Facing? ferry = null,
+            List<(int X, int Y, Facing Facing)> tractors = null)
         {
+            this.ferry = ferry;
+            this.tractors = new(tractors ?? new());
             this.gates = gates ?? new();
             Width = width;
             Height = height;
             if (tideRows > 0 && tidePeriod > 0) (this.tideRows, this.tidePeriod) = (tideRows, tidePeriod);
             this.blockers = new HashSet<(int, int)>(blockers.Select(b => (b.X, b.Y)));
-            this.trucks = trucks.Select(t => new Body { Id = t.Id, X = t.X, Y = t.Y, Length = t.Length, Frozen = t.Frozen, Facing = t.Facing, Key = t.LockedBy > 0 ? $"truck-{t.LockedBy - 1}" : null }).ToList();
+            this.trucks = trucks.Select(t => new Body { Id = t.Id, X = t.X, Y = t.Y, Length = t.Length, Frozen = t.Frozen, Facing = t.Facing, Key = t.LockedBy > 0 ? $"truck-{t.LockedBy - 1}" : null, Tie = t.TiedTo > 0 ? $"truck-{t.TiedTo - 1}" : null }).ToList();
         }
 
         ParkingGrid(ParkingGrid o)
@@ -46,6 +57,7 @@ namespace SnackJam.Rules
             gates = o.gates;
             trucks = new List<Body>(o.trucks);
             (tideRows, tidePeriod, Exits) = (o.tideRows, o.tidePeriod, o.Exits);
+            (ferry, ferryLoad, ferryBack, tractors) = (o.ferry, o.ferryLoad, o.ferryBack, new(o.tractors));
         }
 
         public int TideRows => tideRows;
@@ -59,6 +71,17 @@ namespace SnackJam.Rules
         public bool IsFlooded(int x, int y) => TideIn && y >= Height - tideRows;
 
         public ParkingGrid Clone() => new(this);
+
+        public Facing? Ferry => ferry;
+        /// <summary>Trucks on the ferry's deck, waiting for it to fill.</summary>
+        public int FerryLoad => ferryLoad;
+        /// <summary>Trucks still to leave by road before the ferry is back at its slip; 0 = it is there.</summary>
+        public int FerryBackIn => System.Math.Max(0, ferryBack - Exits);
+        public IReadOnlyList<(int X, int Y, Facing Facing)> Tractors => tractors;
+
+        /// <summary>The parts of the position that the trucks alone do not tell (they depend on the leaving order). Empty without them.</summary>
+        public string Key() => (ferry == null ? "" : $"/f{ferryLoad}.{FerryBackIn}")
+            + (tractors.Count == 0 ? "" : "/t" + string.Join(".", tractors.Select(t => $"{t.X},{t.Y},{(int)t.Facing}")));
 
         /// <summary>A gate is closed until Opens trucks have left the lot.</summary>
         public bool GateClosed(int x, int y) => gates.Exists(g => g.X == x && g.Y == y && g.Opens > Exits);
@@ -78,20 +101,33 @@ namespace SnackJam.Rules
             for (var k = 0; k < length; k++) yield return (x - dx * k, y - dy * k);
         }
 
-        /// <summary>Why a truck cannot leave right now, or None if it can.</summary>
+        /// <summary>Why a truck cannot leave right now, or None if it can. A tied truck leaves with its mate, so both roads must be clear.</summary>
         public Block ExitBlock(string id)
         {
             var t = trucks.Find(b => b.Id == id);
             if (t == null) return Block.Blocked;
+            var mate = t.Tie == null ? null : trucks.Find(b => b.Id == t.Tie);
+            // ponytail: a tied pair both heading for the ferry needs two free deck spots; generated levels never mix the two.
+            if (ferry != null && FerryBackIn == 0 && (t.Facing == ferry ? 1 : 0) + (mate?.Facing == ferry ? 1 : 0) > FerryHolds - ferryLoad) return Block.Ferry;
+            var b = Own(t, mate?.Id);
+            return b != Block.None || mate == null ? b : Own(mate, id);
+        }
+
+        /// <summary>This truck's own way out, ignoring its tied mate's.</summary>
+        public Block OwnBlock(string id) => trucks.Find(b => b.Id == id) is { } t ? Own(t, t.Tie) : Block.Blocked;
+
+        Block Own(Body t, string mate)
+        {
             if (t.Frozen > Exits) return Block.Frozen;
             if (t.Key != null && trucks.Exists(b => b.Id == t.Key)) return Block.Locked;
+            if (t.Facing == ferry && FerryBackIn > 0) return Block.Ferry;
             if (Cells(t.X, t.Y, t.Facing, t.Length).Any(c => IsFlooded(c.x, c.y))) return Block.Flooded;
             var (dx, dy) = Delta(t.Facing);
             for (int x = t.X + dx, y = t.Y + dy; x >= 0 && y >= 0 && x < Width && y < Height; x += dx, y += dy)
             {
                 if (IsFlooded(x, y)) return Block.Flooded;
                 if (GateClosed(x, y)) return Block.Gated;
-                if (IsOccupied(x, y, id)) return Block.Blocked;
+                if (IsOccupied(x, y, t.Id, mate)) return Block.Blocked;
             }
             return Block.None;
         }
@@ -100,17 +136,29 @@ namespace SnackJam.Rules
 
         public List<string> Movable() => trucks.Where(t => CanExit(t.Id)).Select(t => t.Id).ToList();
 
+        /// <summary>A truck leaves the lot: the ferry takes it if it went that way, then every tractor rolls a cell.</summary>
         public void Remove(string id)
         {
-            if (trucks.RemoveAll(t => t.Id == id) > 0) Exits++;
+            var t = trucks.Find(b => b.Id == id);
+            if (t == null) return;
+            trucks.Remove(t);
+            Exits++;
+            if (t.Facing == ferry && ++ferryLoad == FerryHolds) (ferryLoad, ferryBack) = (0, Exits + FerryAwayFor);
+            for (var i = 0; i < tractors.Count; i++)
+            {
+                var (x, y, f) = tractors[i];
+                var (dx, dy) = Delta(f);
+                if (x + dx < 0 || y + dy < 0 || x + dx >= Width || y + dy >= Height) tractors[i] = (x, y, (Facing)(((int)f + 2) % 4)); // turns at the edge
+                else if (!IsOccupied(x + dx, y + dy) && !GateClosed(x + dx, y + dy)) tractors[i] = (x + dx, y + dy, f);
+            }
         }
 
-        public bool IsOccupied(int x, int y, string ignoreId = null)
+        public bool IsOccupied(int x, int y, string ignoreId = null, string ignore2 = null)
         {
-            if (blockers.Contains((x, y))) return true;
+            if (blockers.Contains((x, y)) || tractors.Exists(t => t.X == x && t.Y == y)) return true;
             foreach (var t in trucks)
             {
-                if (t.Id == ignoreId) continue;
+                if (t.Id == ignoreId || t.Id == ignore2) continue;
                 foreach (var c in Cells(t.X, t.Y, t.Facing, t.Length))
                     if (c.x == x && c.y == y) return true;
             }

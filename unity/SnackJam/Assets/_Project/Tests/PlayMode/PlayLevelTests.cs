@@ -7,6 +7,7 @@ using SnackJam.Rules;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UIElements;
 
 namespace SnackJam.Tests
 {
@@ -93,6 +94,52 @@ namespace SnackJam.Tests
                 if (game.Controller.Phase != Phase.Lost) continue;
                 yield return new WaitForSeconds(1f);
                 yield return Capture(game, "lose_screen");
+                Time.timeScale = 1;
+                yield break;
+            }
+            Time.timeScale = 1;
+            Assert.Inconclusive("bad play never lost a level");
+        }
+
+        /// <summary>The lose screen's continue (the ad is instant in the editor): back to playing, once a level, free.</summary>
+        [UnityTest]
+        public IEnumerator LoseThenContinue()
+        {
+            AudioListener.volume = 0;
+            SceneManager.LoadScene("Main");
+            yield return null;
+            var game = Object.FindFirstObjectByType<SnackJamGame>();
+            yield return null;
+            Time.timeScale = 4;
+            foreach (var id in new[] { 30, 60, 41, 20 })
+            {
+                game.Load(id);
+                yield return null;
+                for (var n = 0; n < 80 && game.Controller.Phase == Phase.Playing; n++)
+                {
+                    var legal = game.Controller.LegalTaps();
+                    if (legal.Count == 0)
+                    {
+                        if (!game.Controller.ExtraBayAvailable) break;
+                        if (Wallet.Owned(Wallet.Item.Tray) == 0) Wallet.Give(Wallet.Item.Tray);
+                        game.ExtraTray();
+                        while (game.Busy) yield return null;
+                        continue;
+                    }
+                    game.Tap(legal[^1]);
+                    while (game.Busy) yield return null;
+                }
+                if (game.Controller.Phase != Phase.Lost) continue;
+                yield return new WaitForSeconds(1f);
+                yield return Capture(game, "lose_continue");
+                var (coins, trays) = (Wallet.Coins, Wallet.Owned(Wallet.Item.Tray));
+                Assert.That(game.CanContinue, Is.True);
+                game.Continue();
+                while (game.Busy) yield return null;
+                Assert.That(game.Controller.Phase, Is.EqualTo(Phase.Playing), $"level {id}");
+                Assert.That(game.CanContinue, Is.False, "once a level");
+                Assert.That(Wallet.Coins, Is.EqualTo(coins), "free");
+                Assert.That(Wallet.Owned(Wallet.Item.Tray), Is.GreaterThanOrEqualTo(trays));
                 Time.timeScale = 1;
                 yield break;
             }
@@ -352,6 +399,60 @@ namespace SnackJam.Tests
             yield return Capture(game, "menu_chapter_canyon");
         }
 
+        /// <summary>Blossom, Harbour, Harvest: the lesson level's twist card, the board, the twist mid-play, and a win.</summary>
+        [UnityTest, Timeout(600_000)]
+        public IEnumerator NewWorldsPlay()
+        {
+            AudioListener.volume = 0;
+            SceneManager.LoadScene("Main");
+            yield return null;
+            var game = Object.FindFirstObjectByType<SnackJamGame>();
+            yield return null;
+            foreach (var w in new[] { World.Blossom, World.Harbour, World.Harvest })
+            foreach (var id in new[] { Generator.FirstOf(w), Generator.FirstOf(w) + 23 })
+            {
+                Time.timeScale = 4;
+                game.Load(id);
+                yield return new WaitForSeconds(0.3f);
+                if (id == Generator.FirstOf(w))
+                {
+                    game.Hud.Menus.ShowIntro();
+                    yield return new WaitForSeconds(0.4f);
+                    yield return Capture(game, $"intro_{id}");
+                    game.Hud.Menus.Hide();
+                    yield return new WaitForSeconds(0.2f);
+                }
+                yield return Capture(game, $"pack_{id}");
+                var line = Solver.Solve(game.Controller, 200_000);
+                Assert.IsNotNull(line, $"level {id} has a solution");
+                for (var i = 0; i < line.Count; i++)
+                {
+                    Assert.IsTrue(game.Tap(line[i]).Ok);
+                    while (game.Busy) yield return null;
+                    if (i == line.Count / 2) { yield return new WaitForSeconds(0.3f); yield return Capture(game, $"pack_{id}_mid"); }
+                }
+                Assert.AreEqual(Phase.Won, game.Controller.Phase, $"level {id} won");
+            }
+            Time.timeScale = 1;
+        }
+
+        /// <summary>One lot per world in its own dish colours (captures/palette_world.png), for the palette review.</summary>
+        [UnityTest]
+        public IEnumerator WorldPalettes()
+        {
+            AudioListener.volume = 0;
+            SceneManager.LoadScene("Main");
+            yield return null;
+            var game = Object.FindFirstObjectByType<SnackJamGame>();
+            yield return null;
+            foreach (World w in System.Enum.GetValues(typeof(World)))
+            {
+                game.Load(w switch { World.Night => 7, World.Beach => 15, World.Snow => 25, World.Park => 45, _ => Generator.FirstOf(w) + 6 });
+                yield return new WaitForSeconds(1f);
+                yield return Capture(game, $"palette_{w.ToString().ToLower()}");
+            }
+        }
+
         /// <summary>Every level a few moves in, for a look review (contact sheet: unity/captures/all_NN.png).</summary>
         [UnityTest, Timeout(900_000)]
         public IEnumerator AllLevelsLook()
@@ -429,6 +530,34 @@ namespace SnackJam.Tests
             PlayerPrefs.SetInt(Wallet.CoinsKey, before);
         }
 
+        /// <summary>
+        /// Every shown button must get its own tap: the panel's pick at its centre lands on it. A button covered by its own
+        /// sheet's content (a title over a close X) fails; one under a whole other layer (a modal over Home) is skipped.
+        /// </summary>
+        static void AllButtonsTappable(UnityEngine.UIElements.VisualElement root, string screen)
+        {
+            int Depth(UnityEngine.UIElements.VisualElement v) { var d = 0; for (; v != null && v != root; v = v.parent) d++; return d; }
+            bool Shown(UnityEngine.UIElements.VisualElement v)
+            {
+                for (; v != null; v = v.parent)
+                    if (v.resolvedStyle.display == UnityEngine.UIElements.DisplayStyle.None || v.resolvedStyle.visibility == UnityEngine.UIElements.Visibility.Hidden || v.resolvedStyle.opacity < 0.05f) return false;
+                return true;
+            }
+            var screenRect = root.worldBound;
+            var bad = new System.Collections.Generic.List<string>();
+            foreach (var b in root.Query(className: "btn").ToList())
+            {
+                var r = b.worldBound;
+                if (r.width < 2 || r.height < 2 || !screenRect.Contains(r.center) || !Shown(b)) continue;
+                var hit = root.panel.Pick(r.center);
+                if (hit == null || hit == b || b.Contains(hit)) continue;
+                var lca = hit;
+                while (lca != null && !lca.Contains(b)) lca = lca.parent;
+                if (lca != null && Depth(lca) >= 2) bad.Add($"{b.name}.{string.Join(".", b.GetClasses())} covered by {hit.name}.{string.Join(".", hit.GetClasses())}");
+            }
+            Assert.IsEmpty(bad, $"untappable buttons on {screen}");
+        }
+
         static IEnumerator Capture(SnackJamGame game, string name)
         {
             const int w = 1080, h = 2340;
@@ -444,6 +573,7 @@ namespace SnackJam.Tests
             game.Frame();
             yield return null;
             yield return null;
+            AllButtonsTappable(game.Hud.Doc.rootVisualElement, name);
             cam.Render();
             var scene = Read(rt, w, h);
             var hud = Read(ui, w, h);

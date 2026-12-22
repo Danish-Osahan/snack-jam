@@ -1,4 +1,4 @@
-# Next world twists — proposal for the owner
+# Next world twists — decided 2026-12-21 (owner: "use your picks")
 
 Canvas board 69 named the twists for Harbour, Blossom and Harvest. Before building, each needs exact rules. Below is one
 proposal per world, plus a simpler fallback. Pick one per world (or rewrite), then they get built like Canyon's padlocks:
@@ -36,7 +36,12 @@ row, if that cell is free, and stops at the edge. It closes roads that were open
 
 **Fallback:** hay bales: blockers that disappear after N departures (gates on the lot instead of the road).
 
-## My recommendation
+## Decision (built)
+All three proposals, as below, with one change: the tractor **turns round at the edge** instead of stopping there for
+good (a tractor parked forever is just a blocker). World order after Canyon: Blossom (ties, 101-140), Harbour (ferry,
+141-180), Harvest (tractor, 181-220), then 40-level visits to all eight worlds in turn.
+
+## My recommendation (original)
 Ferry (proposal), Tied pairs (proposal), Tractor (proposal). Each is a different kind of thinking: shared exit capacity,
 two roads at once, a moving obstacle. Build order: Tied pairs first (smallest rule change, the strongest "new" feel),
 then Ferry, then Tractor (needs the solver to model a moving piece).

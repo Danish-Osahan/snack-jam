@@ -636,7 +636,7 @@ def dish(color, name="Dish"):
     """One serving of the colour's dish on a plate, about 0.3 across, origin at the plate bottom."""
     root = empty(name)
     # the plate carries the colour, so a shelf reads at a glance even from far away
-    plate = material(f"Plate_{color}", rgba(COLORS[color], 1.0, 0.45), 0.25)
+    plate = material(f"Plate_{color}", rgba(COLORS[color], 1.0, 0.25), 0.25)
     rim = material(f"Food2_{color}", rgba(COLORS[color]), 0.3)
     cyl("Plate", 0.16, 0.025, (0, 0, 0.012), plate, root, verts=40, bevel=0.008)
     bpy.ops.mesh.primitive_torus_add(major_radius=0.155, minor_radius=0.014, location=(0, 0, 0.024))
@@ -979,10 +979,13 @@ def truck4(color, cells=1, name=None):
             box("Awning", (0.14, w + 0.002, 0.018), (sx * (W / 2 + 0.06), ky - (win + 0.06) / 2 + w * (i + 0.5), 0.74),
                 cream if i % 2 else body, root, bevel=0.005, seg=2, rot=(0, sx * math.radians(28), 0))
     cyl("RoofPlate", 0.2 if cells == 1 else 0.28, 0.03, (0, py, 0.875), cream, root, bevel=0.012)
+    s = 1.45 if cells == 1 else 2.0 if cells == 2 else 2.3
+    if color == "white":  # tint export: Unity paints the body and puts the dish here
+        MOUNT[0] = (py, 0.89, s)
+        return root
     d = dish(color)
     d.parent = root
     d.location = (0, py, 0.89)
-    s = 1.45 if cells == 1 else 2.0 if cells == 2 else 2.3
     d.scale = (s, s, s)
     return root
 
@@ -1519,6 +1522,24 @@ def ui_art():
 
 # ---------- Unity export ----------
 
+MOUNT = [None]  # the last white vehicle's roof-dish spot (y, z, scale), Blender units
+
+def export_white(build, name):
+    """One white vehicle for Unity to tint (BoardView.Spawn): body materials come out *_white, no dish; the dish spot
+    goes to Models/mounts.txt (name y z scale) since the export joins everything into one mesh."""
+    COLORS["white"] = 0xFFFFFF
+    try:
+        MOUNT[0] = None
+        A.clear()
+        export_fbx(build("white"), name)
+    finally:
+        del COLORS["white"]
+    path = os.path.join(UNITY_MODELS, "mounts.txt")
+    lines = [l for l in (open(path).read().splitlines() if os.path.exists(path) else []) if l and l.split()[0] != name]
+    y, z, sc = MOUNT[0]
+    lines.append(f"{name} {y:.4f} {z:.4f} {sc:.4f}")
+    open(path, "w").write("\n".join(sorted(lines)) + "\n")
+
 UNITY_MODELS = os.path.join(os.getcwd(), "unity", "SnackJam", "Assets", "_Project", "Resources", "Models")
 
 
@@ -1646,10 +1667,9 @@ def unity_models():
     def one(build, name, legs=False):
         A.clear()
         export_fbx(build(), name, legs)
+    for cells, suf in ((1, ""), (2, "_long"), (3, "_xl")):
+        export_white(lambda c, cells=cells: truck4(c, cells), f"truck{suf}")
     for c in COLORS:
-        one(lambda: truck4(c, 1), f"truck_{c}")
-        one(lambda: truck4(c, 2), f"truck_{c}_long")
-        one(lambda: truck4(c, 3), f"truck_{c}_xl")
         one(lambda: dish(c), f"dish_{c}")
     one(lambda: tiered_stand([]), "stand")
     def gather(build, name):

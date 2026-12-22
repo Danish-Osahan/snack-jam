@@ -25,6 +25,8 @@ namespace SnackJam.Rules
                 if (l.Gates[i].Opens < 1) throw new ArgumentException($"gates[{i}].opens must be >= 1");
                 taken.Add((l.Gates[i].X, l.Gates[i].Y));
             }
+            for (var i = 0; i < l.Tractors.Count; i++)
+                if (!Inside(l.Tractors[i].X, l.Tractors[i].Y) || !taken.Add((l.Tractors[i].X, l.Tractors[i].Y))) throw new ArgumentException($"tractors[{i}] outside grid or on another object");
             for (var i = 0; i < l.Trucks.Count; i++)
             {
                 var t = l.Trucks[i];
@@ -32,6 +34,7 @@ namespace SnackJam.Rules
                 if (t.Length < 1 || t.Length > 3) throw new ArgumentException($"trucks[{i}].length must be 1 to 3");
                 if (t.Frozen < 0) throw new ArgumentException($"trucks[{i}].frozen must be >= 0");
                 if (t.LockedBy < 0 || t.LockedBy > l.Trucks.Count || t.LockedBy == i + 1) throw new ArgumentException($"trucks[{i}].lockedBy must name another truck");
+                if (t.TiedTo != 0 && (t.TiedTo < 0 || t.TiedTo > l.Trucks.Count || t.TiedTo == i + 1 || l.Trucks[t.TiedTo - 1].TiedTo != i + 1)) throw new ArgumentException($"trucks[{i}].tiedTo must name another truck tied back to it");
                 foreach (var c in ParkingGrid.Cells(t.X, t.Y, t.Facing, t.Length))
                 {
                     if (!Inside(c.x, c.y)) throw new ArgumentException($"trucks[{i}] outside grid");

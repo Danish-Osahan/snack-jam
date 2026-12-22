@@ -40,7 +40,7 @@
 .order.gold { background-color: #FFF4C2; border-color: #B8860B; }
 .order.gold .tail { background-color: #FFF4C2; border-color: #B8860B; }
 .tag { position: absolute; top: -11px; left: 10px; background-color: #1F7A78; color: #FFFFFF; font-size: 10px; padding: 0 6px; border-radius: 8px; border-width: 2px; border-color: #2A1E3D; }
-.mult { position: absolute; top: -10px; right: -11px; background-color: #B8860B; color: #FFFFFF; font-size: 11px; padding: 0 5px; border-radius: 8px; border-width: 2px; border-color: #2A1E3D; }
+.mult { position: absolute; bottom: -8px; right: -11px; background-color: #B8860B; color: #FFFFFF; font-size: 11px; padding: 0 5px; border-radius: 8px; border-width: 2px; border-color: #2A1E3D; }
 
 .meter { position: absolute; flex-direction: row; }
 .meter .slot { width: 20px; height: 20px; margin: 0 1px; border-radius: 10px; border-width: 2px; border-color: rgba(42, 30, 61, 0.55); background-color: rgba(255, 255, 255, 0.75); -unity-background-scale-mode: scale-to-fit; }
@@ -390,6 +390,14 @@
 .twistshackle { position: absolute; left: 47px; top: 6px; width: 22px; height: 24px; border-width: 5px; border-bottom-width: 0; border-color: #C9CED8; border-top-left-radius: 11px; border-top-right-radius: 11px; }
 .twistlock { position: absolute; left: 40px; top: 24px; width: 36px; height: 30px; border-radius: 7px; background-color: #FFC93C; border-width: 2px; border-color: #2A1E3D; align-items: center; justify-content: center; }
 .twisthole { width: 7px; height: 12px; border-radius: 3px; background-color: #2A1E3D; }
+.twistloop { position: absolute; left: 30px; top: 8px; width: 20px; height: 16px; border-radius: 8px; border-width: 5px; border-color: #FF6FA8; rotate: -20deg; }
+.twistloop.right { left: 50px; rotate: 20deg; }
+.twistknot { position: absolute; left: 44px; top: 12px; width: 12px; height: 12px; border-radius: 6px; background-color: #FF6FA8; }
+.twisthull { position: absolute; left: 8px; right: 8px; top: 34px; height: 22px; border-bottom-left-radius: 14px; border-bottom-right-radius: 14px; background-color: #E8453C; border-width: 2px; border-color: #2A1E3D; }
+.twistcabin { position: absolute; left: 50px; top: 16px; width: 20px; height: 18px; border-radius: 4px; background-color: #FFFFFF; border-width: 2px; border-color: #2A1E3D; }
+.twisttractor { position: absolute; left: 22px; top: 18px; width: 40px; height: 26px; border-radius: 7px; background-color: #3FAE5A; border-width: 2px; border-color: #2A1E3D; }
+.twistwheel { position: absolute; left: 46px; top: 32px; width: 26px; height: 26px; border-radius: 13px; background-color: #2A1E3D; border-width: 6px; border-color: #1B1D24; background-color: #FFC93C; }
+.twistwheel.front { left: 14px; top: 40px; width: 18px; height: 18px; border-radius: 9px; border-width: 4px; }
 .twistveil { position: absolute; left: 4px; right: 4px; top: 6px; bottom: 10px; border-radius: 12px; background-color: rgba(255, 255, 255, 0.7); }
 .twistnum { width: 32px; height: 32px; border-radius: 16px; background-color: #2A1E3D; color: #FFFFFF; font-size: 18px; -unity-text-align: middle-center; -unity-font: resource("Fonts/Fredoka-Bold"); }
 .twisttitle { font-size: 19px; color: #2A1E3D; }
@@ -456,6 +464,7 @@
 .losecard .bigbtn { margin-top: 16px; font-size: 24px; }
 .losefoot { margin-top: 10px; font-size: 12px; color: #8A82A0; -unity-text-align: middle-center; }
 .endbtns { position: absolute; left: 19px; right: 19px; top: 560px; }
+.withad .endbtns { top: 626px; }
 .endbtns2 { margin: 12px -5px 0 -5px; }
 .softbtn { flex-grow: 1; flex-basis: 0; margin: 0 5px; height: 56px; border-radius: 20px; background-color: #FFFFFF; justify-content: center; border-bottom-width: 4px; border-color: #DCD6E8; }
 .softbtn.grey { background-color: #F3F1F7; }
@@ -470,7 +479,7 @@
 .centered { justify-content: center; margin-bottom: 8px; }
 .buysub { font-size: 14px; color: #6B6380; -unity-text-align: middle-center; white-space: normal; margin: 6px 0 16px 0; }
 .bigbtn.off { opacity: 0.45; }
-.nowbtn { margin-top: 12px; flex-grow: 0; }
+.nowbtn { margin: 12px 0 0 0; flex-grow: 0; flex-shrink: 0; flex-basis: auto; } /* softbtn's flex-basis 0 collapses it to nothing in a column card */
 .badge.buy { background-color: #E8532A; color: #FFFFFF; }
 .price.off { opacity: 0.45; }
 
@@ -484,12 +493,12 @@
 .dtile { width: 77px; height: 106px; margin: 5px; border-radius: 20px; background-color: #FFFFFF; align-items: center; justify-content: space-between; padding: 10px 2px 9px 2px; border-bottom-width: 3px; border-color: rgba(42, 30, 61, 0.07); }
 .dtile.done { opacity: 0.55; }
 .dtile.today { background-color: #FFF0E6; border-width: 3px; border-color: #E8532A; }
-.dtile.wide { width: 164px; flex-direction: row; justify-content: flex-start; padding: 8px 10px 8px 0; background-color: #F1E8FF; }
+.dtile.wide { width: 164px; background-color: #F1E8FF; border-color: rgba(122, 74, 224, 0.18); }
 .dicon { height: 34px; justify-content: center; align-items: center; }
 .dicon .tinticon { width: 28px; height: 28px; }
 .dname { font-size: 16px; color: #2A1E3D; -unity-font: resource("Fonts/Fredoka-Bold"); -unity-text-align: middle-center; }
-.dtile.wide .dname { font-size: 17px; -unity-text-align: middle-left; }
-.dcrate { width: 84px; height: 84px; margin: -6px -4px 0 -6px; background-size: contain; }
+.dtile.wide .dname { color: #5B33B8; }
+.dcrate { width: 54px; height: 46px; background-size: contain; }
 .purpletext { color: #7A4AE0; }
 .dtick { position: absolute; right: -5px; top: -5px; width: 24px; height: 24px; border-radius: 12px; background-color: #3FAE5A; align-items: center; justify-content: center; }
 .dtickicon { width: 16px; height: 16px; }

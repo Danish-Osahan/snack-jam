@@ -2,7 +2,7 @@
 centre of the front cell, front toward -Y, colour = body, dish on the roof, white chevron pointing the way it drives."""
 import math, bpy
 def install(g):
-    globals().update({k: g[k] for k in ("box", "cyl", "ball", "prism", "material", "rgba", "dish", "empty", "COLORS", "side_plates")})
+    globals().update({k: g[k] for k in ("box", "cyl", "ball", "prism", "material", "rgba", "dish", "empty", "COLORS", "side_plates", "MOUNT")})
 CREAM, CHROME, RUBBER = 0xFFF6E6, 0xC9CED8, 0x1B1D24
 
 def _mats(color):
@@ -25,8 +25,10 @@ def _dish(root, m, color, cells, roof):
     if roof < z - 0.03:
         cyl("PlatePost", 0.07, z - roof, (0, y, (z + roof) / 2), m["chrome"], root)
     cyl("RoofPlate", 0.2 if cells == 1 else 0.28, 0.03, (0, y, z), m["cream"], root, bevel=0.012)
-    d = dish(color); d.parent = root; d.location = (0, y, z + 0.015)
-    s = 1.45 if cells == 1 else 2.0 if cells == 2 else 2.3; d.scale = (s, s, s)
+    s = 1.45 if cells == 1 else 2.0 if cells == 2 else 2.3
+    if color == "white":  # tint export: Unity puts the dish here (snackjam_v2.export_white)
+        MOUNT[0] = (y, z + 0.015, s); return
+    d = dish(color); d.parent = root; d.location = (0, y, z + 0.015); d.scale = (s, s, s)
 
 def _wheel(root, m, x, y, r=0.14):
     cyl("Tyre", r, 0.12, (x, y, r), m["tyre"], root, rot=(0, math.pi / 2, 0), bevel=0.04)
@@ -164,4 +166,101 @@ def jeep(color, cells=1, name=None):
     cyl("SpareHub", 0.06, 0.085, (0, back + 0.03, 0.45), m["chrome"], root, rot=(math.pi / 2, 0, 0))
     return root
 
-KINDS = {"snow": snowcat, "beach": surfvan, "park": tuktuk, "canyon": jeep}
+def kei(color, cells=1, name=None):
+    """Blossom: a cab-forward mini truck; longer ones carry a kitchen box under a scalloped cream awning with blossom sprigs."""
+    root = empty(name or f"Kei_{color}_{cells}"); m = _mats(color)
+    W, front = 0.82, -0.45; back = 0.45 + (cells - 1); L = back - front; mid = (front + back) / 2
+    pink = material("Blossom", rgba(0xF7A8C8), rough=0.6)
+    for y in [front + 0.17, back - 0.17] + ([mid] if cells >= 3 else []):
+        for sx in (-1, 1): _wheel(root, m, sx * (W / 2 - 0.04), y, 0.12)
+    box("Chassis", (W - 0.06, L - 0.04, 0.12), (0, mid, 0.2), m["deep"], root, bevel=0.04)
+    cab = 0.42 if cells > 1 else 0.5
+    box("Cab", (W, cab, 0.5), (0, front + cab / 2, 0.5), m["body"], root, bevel=0.12, seg=5)
+    box("Windshield", (W - 0.14, 0.03, 0.2), (0, front - 0.005, 0.6), m["glass"], root, bevel=0.04)
+    box("Bumper", (W - 0.04, 0.05, 0.08), (0, front - 0.01, 0.3), m["cream"], root, bevel=0.03)
+    for sx in (-1, 1):
+        ball("Headlamp", 0.055, (sx * 0.29, front + 0.01, 0.36), m["lamp"], root, scale=(1, 0.5, 1))
+        box("SideWin", (0.02, cab * 0.5, 0.16), (sx * W / 2, front + cab * 0.55, 0.6), m["glass"], root, bevel=0.02)
+    side_plates(root, _plate(color), front + cab / 2, 0.38, W / 2, w=0.2, h=0.14)
+    if cells == 1:                                       # tiny flat bed with a blossom pot
+        box("Bed", (W - 0.04, back - front - cab, 0.16), (0, (front + cab + back) / 2, 0.34), m["body"], root, bevel=0.03)
+        _chevron(root, m, front + 0.05, 0.76)
+        _dish(root, m, color, 1, 0.75)
+        return root
+    kf = front + cab + 0.04; kl = back - kf; ky = (kf + back) / 2
+    box("Kitchen", (W - 0.06, kl - 0.02, 0.42), (0, ky, 0.52), m["body"], root, bevel=0.07, seg=4)
+    box("Band", (W - 0.04, kl - 0.06, 0.05), (0, ky, 0.36), m["cream"], root, bevel=0.02)
+    for sx in (-1, 1):
+        box("Hatch", (0.03, kl * 0.6, 0.14), (sx * (W / 2 - 0.02), ky, 0.56), m["glass"], root, bevel=0.015)
+        n = max(3, round(kl / 0.14))                     # scalloped awning edge
+        for i in range(n): ball("Scallop", 0.06, (sx * (W / 2 + 0.02), kf + 0.07 + i * (kl - 0.14) / (n - 1), 0.72), m["cream"], root, scale=(0.6, 1, 0.7), segs=10)
+    box("Awning", (W + 0.06, kl + 0.04, 0.06), (0, ky, 0.77), m["body"], root, bevel=0.03)   # body colour on top: colour reads from above
+    for k, (x, y) in enumerate(((-0.3, back - 0.12), (0.3, back - 0.15), (-0.28, kf + 0.12))):   # blossom sprigs at the corners
+        ball("Sprig", 0.09, (x, y, 0.84), pink, root, segs=10)
+    _chevron(root, m, front + 0.05, 0.76)
+    _dish(root, m, color, cells, 0.8)
+    return root
+
+def portvan(color, cells=1, name=None):
+    """Harbour: a rounded fish van with portholes, a cream wheelhouse-style cab and a life ring on the back."""
+    root = empty(name or f"Portvan_{color}_{cells}"); m = _mats(color)
+    W, front = 0.84, -0.45; back = 0.45 + (cells - 1); L = back - front; mid = (front + back) / 2
+    ring = material("LifeRing", rgba(0xFF6B4A), rough=0.5)
+    for y in [front + 0.2, back - 0.2] + ([mid] if cells >= 3 else []):
+        for sx in (-1, 1): _wheel(root, m, sx * (W / 2 - 0.04), y, 0.14)
+    box("Hull", (W, L, 0.36), (0, mid, 0.38), m["body"], root, bevel=0.15, seg=6)
+    box("Waterline", (W + 0.01, L - 0.08, 0.05), (0, mid, 0.3), m["cream"], root, bevel=0.02)
+    box("Cab", (W - 0.12, 0.4, 0.26), (0, front + 0.24, 0.66), m["cream"], root, bevel=0.08, seg=4)
+    box("Windshield", (W - 0.24, 0.03, 0.13), (0, front + 0.035, 0.68), m["glass"], root, bevel=0.03)
+    box("CabRoof", (W - 0.08, 0.44, 0.05), (0, front + 0.24, 0.81), m["deep"], root, bevel=0.02)
+    for sx in (-1, 1):
+        cyl("Headlamp", 0.05, 0.03, (sx * 0.28, front - 0.005, 0.42), m["lamp"], root, rot=(math.pi / 2, 0, 0))
+        n = max(1, cells)                                # portholes down each side
+        for i in range(n):
+            y = front + 0.6 + i * (L - 0.75) / max(1, n - 1) if n > 1 else mid + 0.15
+            cyl("Porthole", 0.07, 0.02, (sx * (W / 2 + 0.005), y, 0.5), m["chrome"], root, rot=(0, math.pi / 2, 0))
+            cyl("PortGlass", 0.05, 0.025, (sx * (W / 2 + 0.006), y, 0.5), m["glass"], root, rot=(0, math.pi / 2, 0))
+    side_plates(root, _plate(color), mid, 0.32, W / 2, w=0.16, h=0.12)
+    if cells > 1:
+        box("Deck", (W - 0.1, L - 0.6, 0.05), (0, (front + 0.46 + back) / 2, 0.58), m["deep"], root, bevel=0.02)
+        for sx in (-1, 1): box("Rail", (0.025, L - 0.66, 0.025), (sx * (W / 2 - 0.06), (front + 0.46 + back) / 2, 0.68), m["chrome"], root)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.11, minor_radius=0.035, location=(0, back + 0.01, 0.48), rotation=(math.pi / 2, 0, 0))
+    o = bpy.context.active_object; o.name = "LifeRing"; o.data.materials.append(ring); o.parent = root
+    _chevron(root, m, front + 0.05, 0.84)
+    _dish(root, m, color, cells, 0.83)
+    return root
+
+def farmtruck(color, cells=1, name=None):
+    """Harvest: a round-fendered farm pickup with a wooden stake bed; hay bale and a pumpkin ride in the back."""
+    root = empty(name or f"Farm_{color}_{cells}"); m = _mats(color)
+    W, front = 0.84, -0.45; back = 0.45 + (cells - 1); L = back - front; mid = (front + back) / 2
+    plank, hay, pump = material("Plank", rgba(0xB0814A), rough=0.8), material("Hay", rgba(0xE9C46A), rough=0.9), material("Pumpkin", rgba(0xF08A24), rough=0.6)
+    for y in [front + 0.2, back - 0.2] + ([mid] if cells >= 3 else []):
+        for sx in (-1, 1): _wheel(root, m, sx * (W / 2 - 0.05), y, 0.15)
+    for sx in (-1, 1):
+        ball("Fender", 0.17, (sx * (W / 2 - 0.05), front + 0.2, 0.3), m["deep"], root, scale=(0.55, 1, 0.7), segs=16)
+    box("Hood", (W - 0.16, 0.36, 0.22), (0, front + 0.18, 0.4), m["body"], root, bevel=0.08, seg=4)
+    box("Grille", (W - 0.36, 0.03, 0.16), (0, front - 0.005, 0.4), m["chrome"], root, bevel=0.02)
+    for sx in (-1, 1): ball("Headlamp", 0.06, (sx * 0.26, front + 0.03, 0.47), m["lamp"], root, scale=(1, 0.6, 1))
+    box("Cab", (W - 0.06, 0.34, 0.44), (0, front + 0.53, 0.52), m["body"], root, bevel=0.1, seg=4)
+    box("Windshield", (W - 0.2, 0.03, 0.17), (0, front + 0.36, 0.62), m["glass"], root, bevel=0.03)
+    box("CabRoof", (W - 0.02, 0.38, 0.05), (0, front + 0.53, 0.76), m["cream"], root, bevel=0.02)
+    side_plates(root, _plate(color), front + 0.53, 0.45, (W - 0.06) / 2, w=0.2, h=0.16)
+    bf = front + 0.72; bl = back - bf; by = (bf + back) / 2
+    if bl > 0.05:
+        box("Bed", (W - 0.06, bl, 0.12), (0, by, 0.32), m["deep"], root, bevel=0.03)
+        for sx in (-1, 1):                               # wooden stake sides
+            for z in (0.46, 0.58): box("Stake", (0.04, bl - 0.02, 0.07), (sx * (W / 2 - 0.05), by, z), plank, root, bevel=0.01)
+        box("Bale", (0.42, min(0.32, bl - 0.08), 0.24), (-0.12, back - 0.2, 0.5), hay, root, bevel=0.04)
+        ball("Pumpkin", 0.1, (0.22, back - 0.18, 0.47), pump, root, scale=(1, 1, 0.8), segs=12)
+    if cells > 1:
+        kf = bf; kl = back - kf - 0.4; ky = kf + kl / 2
+        box("Kitchen", (W - 0.1, kl, 0.38), (0, ky, 0.56), m["body"], root, bevel=0.06, seg=3)
+        for sx in (-1, 1): box("Hatch", (0.03, kl * 0.6, 0.13), (sx * (W / 2 - 0.04), ky, 0.6), m["glass"], root, bevel=0.015)
+        box("Top", (W, kl + 0.04, 0.06), (0, ky, 0.77), m["body"], root, bevel=0.03)
+        box("TopTrim", (W + 0.02, kl + 0.06, 0.025), (0, ky, 0.74), plank, root, bevel=0.01)
+    _chevron(root, m, front + 0.04, 0.53)
+    _dish(root, m, color, cells, 0.8)
+    return root
+
+KINDS = {"snow": snowcat, "beach": surfvan, "park": tuktuk, "canyon": jeep, "blossom": kei, "harbour": portvan, "harvest": farmtruck}

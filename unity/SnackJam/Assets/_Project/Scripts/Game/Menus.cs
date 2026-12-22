@@ -48,6 +48,9 @@ namespace SnackJam.Game
             [World.Snow] = new("Winter Fair", "Snowed-in trucks", "winter", "Snow Feast"),
             [World.Park] = new("City Park", "Barriers", "park", "Park Feast"),
             [World.Canyon] = new("Red Canyon", "Locked trucks", "desert", "Canyon Feast"),
+            [World.Blossom] = new("Blossom Garden", "Tied trucks", "blossom", "Blossom Feast"),
+            [World.Harbour] = new("Harbour", "The ferry", "harbor", "Harbour Feast"),
+            [World.Harvest] = new("Harvest Farm", "The tractor", "autumn", "Harvest Feast"),
         };
 
         /// <summary>Home stays out of the way until these levels are beaten.</summary>
@@ -102,9 +105,7 @@ namespace SnackJam.Game
             var pill = Add(header, "row pill");
             Add(pill, "coin big");
             coins = Text(pill, "", "pilltext");
-            var gear = Add(header, "round");
-            Icon(gear, "gear2", "gearicon");
-            gear.OnTap(_ => ShowProfile());
+            // ponytail: no gear; Settings live in the Profile sheet the avatar opens
             hf.pickingMode = header.pickingMode = PickingMode.Ignore;
             tabbar = Add(shell, "row tabbar");
             foreach (var t in Tabs)
@@ -327,6 +328,9 @@ namespace SnackJam.Game
             ["beach"] = (new[] { 0xFFC27A, 0xF07E6A, 0x5A3D7A }, new[] { 0xF2A58A, 0xD98370, 0xA85E62, 0x7A4258, 0x4A2A44 }),
             ["winter"] = (new[] { 0xF4F8FF, 0xBFD8F2, 0x6F95C8 }, new[] { 0xDCE8F5, 0xB8CDE6, 0x8EA8CC, 0x6A84AE, 0x4A6090 }),
             ["desert"] = (new[] { 0xFFE2B0, 0xF5A86A, 0x8A4A6E }, new[] { 0xE8A87A, 0xD07E52, 0xB05A3A, 0x8A3E2A, 0x5E2A20 }),
+            ["blossom"] = (new[] { 0xFFE8F0, 0xF7A8C8, 0x7A5A8E }, new[] { 0xF2C6D6, 0xD9A0B8, 0xB07A96, 0x845A78, 0x583C58 }),
+            ["harbor"] = (new[] { 0xFFF1D6, 0x8FCBEA, 0x2F5E8E }, new[] { 0xBFD8E6, 0x94B8CE, 0x6A94B0, 0x46708E, 0x2A4A68 }),
+            ["autumn"] = (new[] { 0xFFE6B0, 0xF2A65A, 0x7A3E2E }, new[] { 0xE8C07A, 0xD09A52, 0xA8703A, 0x7E4E2A, 0x52321E }),
         };
 
         static readonly Dictionary<string, Texture2D> Skies = new();
@@ -460,6 +464,7 @@ namespace SnackJam.Game
         public void ShowTab(string name)
         {
             current = name;
+            Feel.Music(Feel.MenuSong); // the main theme on every menu page
             coins.text = $"{g.TotalTips:N0}";
             dailyView.style.display = DisplayStyle.None;
             trailView.style.display = DisplayStyle.None;
@@ -505,9 +510,7 @@ namespace SnackJam.Game
         public void ShowDaily()
         {
             dailySheet.Clear();
-            var close = Add(dailySheet, "round closebtn");
-            Icon(close, "close", "closeicon");
-            close.OnTap(_ => dailyView.style.display = DisplayStyle.None);
+            CloseX(dailySheet, () => dailyView.style.display = DisplayStyle.None);
             Text(dailySheet, "A TREAT FOR EVERY DAY YOU PLAY", "lbl orange");
             Text(dailySheet, "Daily treats", "sheettitle dailytitle");
             var open = Rewards.CanClaim(DateTime.Today);
@@ -520,12 +523,11 @@ namespace SnackJam.Game
                 var done = open ? i < today : i < today || today == 0;
                 var now = open && i == today;
                 var t = Add(grid, (i == 6 ? "dtile wide" : "dtile") + (done ? " done" : "") + (now ? " today" : ""));
-                if (i == 6)
+                if (i == 6) // the week's prize: same shape as the other days, wider, the crate standing in the middle
                 {
+                    Text(t, now ? "TODAY" : "DAY 7", "lbl purpletext center");
                     Art(t, "art_crate", "dcrate");
-                    var col = Add(t, "col");
-                    Text(col, now ? "TODAY" : "DAY 7", "lbl purpletext");
-                    Text(col, "Mystery crate", "dname");
+                    Text(t, "Mystery crate", "dname");
                 }
                 else
                 {
@@ -600,6 +602,7 @@ namespace SnackJam.Game
             var fresh = best == first && ci > 0 && Lap(ci) == 1; // a world's twist is new only on its first visit
             kicker.text = fresh ? $"CHAPTER {ci + 1} · NEW" : $"CHAPTER {ci + 1}";
             worldName.text = ChapterName(ci);
+            worldName.style.fontSize = Mathf.Clamp(390f / worldName.text.Length, 24, 38); // long names shrink to fit between the Daily and Crate rails
             segs.Clear();
             var count = last - first + 1;
             var parts = Mathf.Min(count, 10); // long worlds: ten segments, each a share of the levels
@@ -771,6 +774,7 @@ namespace SnackJam.Game
             for (var i = 0; i < Rewards.GiftsADay; i++) Add(pips, i < left ? "gpip on" : "gpip");
             Text(pips, left > 0 ? $"{left} left today" : "Back tomorrow", "pipnote");
             var go = Add(ht, left > 0 && Ads.RewardedReady ? "row gogift" : "row gogift off");
+            if (left > 0) LightWhenReady(go);
             Icon(go, "play", "goicon");
             Text(go, "Watch", "gotext");
             if (left > 0) go.OnTap(_ => Ads.ShowRewarded("gift", ok => { if (ok && Rewards.Gift(DateTime.Today)) { Feel.Play("coin"); ShowTab("Shop"); } }));
@@ -797,8 +801,10 @@ namespace SnackJam.Game
                     continue;
                 }
                 CoinButton(c, Wallet.Price(it), () => Wallet.Buy(it));
-                var ad = AdButton(c, "Free", () => Wallet.Give(it));
+                var free = Rewards.FreeLeft(DateTime.Today);
+                var ad = AdButton(c, free > 0 ? $"Free · {free} left" : "Free tomorrow", () => Rewards.FreeBooster(DateTime.Today, it));
                 ad.AddToClassList("gap");
+                if (free == 0) { ad.AddToClassList("off"); ad.SetEnabled(false); }
             }
 
             // Trails (canvas 66): each card drives its trail live; tap the picture for the preview sheet (canvas 68).
@@ -836,13 +842,10 @@ namespace SnackJam.Game
             var d = Trails.All.First(x => x.id == id);
             trailSheet.Clear();
             trailView.style.display = DisplayStyle.Flex;
-            var close = Add(trailSheet, "round closebtn");
-            Icon(close, "close", "closeicon");
-            close.OnTap(_ => trailView.style.display = DisplayStyle.None);
+            CloseX(trailSheet, () => trailView.style.display = DisplayStyle.None);
             var tr = Add(trailSheet, "row");
             Text(tr, (Trails.Gold(id) ? "Gold " : "") + d.name, "sheettitle trailtitle");
             Text(tr, "TRAIL", "trailchip");
-            close.BringToFront(); // the title row spans the sheet and would take the tap
             TrailShow.Attach(Add(trailSheet, "trailstage"), id, () => trailView.style.display == DisplayStyle.Flex && ShopShowing());
             foreach (var (badge, head, rest) in new[]
                      {
@@ -889,10 +892,24 @@ namespace SnackJam.Game
             return b;
         }
 
+        /// <summary>A sheet's X, in its corner: kept above whatever the sheet adds after it (a full-width title), so it gets the tap.</summary>
+        void CloseX(VisualElement sheet, Action close)
+        {
+            var x = Add(sheet, "round closebtn");
+            Icon(x, "close", "closeicon");
+            x.OnTap(_ => close());
+            sheet.schedule.Execute(x.BringToFront);
+        }
+
+        /// <summary>An ad button drawn while the next ad was still loading lights up once it is ready (a capped one stays off).</summary>
+        static void LightWhenReady(VisualElement b) =>
+            b.schedule.Execute(() => { if (b.enabledSelf) b.EnableInClassList("off", !Ads.RewardedReady); }).Every(500);
+
         /// <summary>A rewarded ad; reward runs only if it was watched through.</summary>
         VisualElement AdButton(VisualElement parent, string label, Action reward, Action after = null)
         {
             var b = Add(parent, Ads.RewardedReady ? "row sbtn ad" : "row sbtn ad off");
+            LightWhenReady(b);
             Icon(b, "play", "sbtnicon");
             Text(b, label, "sbtntext");
             b.OnTap(_ => Ads.ShowRewarded("shop", ok =>
@@ -1119,9 +1136,7 @@ namespace SnackJam.Game
             var (title, sub) = BandText[band];
             var isNew = lv.Tutorial != null && chapters.Any(c => c.first == lv.Id) && lv.World != World.Night;
             sheet.Clear();
-            var close = Add(sheet, "round closebtn");
-            Icon(close, "close", "closeicon");
-            close.OnTap(_ => ShowHome());
+            CloseX(sheet, () => ShowHome());
             Text(sheet, $"{info.Name.ToUpperInvariant()} · {BandName(band).ToUpperInvariant()}", "lbl");
             Text(sheet, $"Level {lv.Id}", "sheettitle");
             var tw = Add(sheet, "row twist");
@@ -1129,6 +1144,9 @@ namespace SnackJam.Game
             Art(pic, lv.World == World.Snow ? "art_truck_blue" : "art_truck_red", "twisttruck");
             if (lv.World == World.Snow && isNew) { Add(pic, "twistveil"); Text(pic, "2", "twistnum"); }
             if (lv.World == World.Canyon && isNew) { Add(pic, "twistshackle"); Add(Add(pic, "twistlock"), "twisthole"); }
+            if (lv.World == World.Blossom && isNew) { Add(pic, "twistloop"); Add(pic, "twistloop right"); Add(pic, "twistknot"); }
+            if (lv.World == World.Harbour && isNew) { Add(pic, "twisthull"); Add(pic, "twistcabin"); }
+            if (lv.World == World.Harvest && isNew) { Add(pic, "twisttractor"); Add(pic, "twistwheel"); Add(pic, "twistwheel front"); }
             var tt = Add(tw, "grow");
             Text(tt, isNew ? "NEW" : lv.Tutorial != null ? "HEADS UP" : "TODAY", "lbl blue");
             var body = lv.Tutorial ?? sub;

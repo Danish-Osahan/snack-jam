@@ -58,8 +58,10 @@ namespace SnackJam.Rules
                 Frozen = t.Frozen,
                 Hidden = t.Hidden,
                 LockedBy = t.LockedBy,
+                TiedTo = t.TiedTo,
             }).ToList();
-            c.parking = new ParkingGrid(level.GridWidth, level.GridHeight, level.Blockers, c.trucks, level.TideRows, level.TidePeriod, level.Gates);
+            c.parking = new ParkingGrid(level.GridWidth, level.GridHeight, level.Blockers, c.trucks, level.TideRows, level.TidePeriod, level.Gates,
+                level.Ferry, level.Tractors);
             c.bays = new Bays(level.Bays);
             c.stands = new Stands(level.Sand);
             c.queue = Crowd.Start(level.Trucks.Select(t => t.Color), level.Id).Queue;
@@ -103,15 +105,30 @@ namespace SnackJam.Rules
             return !key.Departed && key.BayIndex == null;
         }
 
+        /// <summary>Its ribbon mate, or null.</summary>
+        public TruckState Mate(string id) => Truck(id) is { TiedTo: > 0 } t ? trucks[t.TiedTo - 1] : null;
+
+        /// <summary>Trays a tap on this truck fills: two for a tied pair.</summary>
+        int Need(string id) => Truck(id).TiedTo > 0 ? 2 : 1;
+
+        public Facing? Ferry => parking.Ferry;
+        public int FerryLoad => parking.FerryLoad;
+        public int FerryBackIn => parking.FerryBackIn;
+        public IReadOnlyList<(int X, int Y, Facing Facing)> Tractors => parking.Tractors;
+        public bool IsOccupied(int x, int y, string ignore = null, string ignore2 = null) => parking.IsOccupied(x, y, ignore, ignore2);
+        /// <summary>Whether this truck's own road is clear (a tied truck can still be held back by its mate's).</summary>
+        public bool OwnRoadClear(string id) => parking.OwnBlock(id) == ParkingGrid.Block.None;
+
         /// <summary>Truck ids a tap would accept right now.</summary>
-        public List<string> LegalTaps() => Phase != Phase.Playing || bays.IsFull ? new List<string>() : parking.Movable();
+        public List<string> LegalTaps() => Phase != Phase.Playing ? new List<string>()
+            : parking.Movable().Where(id => Need(id) <= bays.Capacity - bays.Occupied).ToList();
 
         /// <summary>Compact identity of the position, identical to the TypeScript stateKey().</summary>
         public string StateKey()
         {
             var t = string.Join(",", trucks.Select(x => x.Departed ? "D" : x.BayIndex == null ? "P" : $"B{x.BayIndex}.{x.Filled}"));
             var s = string.Join("|", stands.ToColumns().Select(c => string.Concat(c.Select(d => d.Name()[0]))));
-            return $"{t}/{bays.Capacity}/{s}";
+            return $"{t}/{bays.Capacity}/{s}{parking.Key()}";
         }
 
         public TapResult TapTruck(string id)
@@ -132,13 +149,17 @@ namespace SnackJam.Rules
                 case ParkingGrid.Block.Locked: return Fail("locked");
                 case ParkingGrid.Block.Flooded: return Fail("flooded");
                 case ParkingGrid.Block.Gated: return Fail("gate_closed");
+                case ParkingGrid.Block.Ferry: return Fail("ferry_away");
             }
-            var bay = bays.TryAssign(id);
-            if (bay == null) return Fail("bays_full");
+            if (Need(id) > bays.Capacity - bays.Occupied) return Fail("bays_full");
 
-            truck.BayIndex = bay;
-            parking.Remove(id);
-            r.Events.Add(new GameEvent(GameEventType.Park, id, bay.Value));
+            foreach (var t in Mate(id) is { } m ? new[] { truck, m } : new[] { truck })
+            {
+                var bay = bays.TryAssign(t.Id).Value;
+                t.BayIndex = bay;
+                parking.Remove(t.Id);
+                r.Events.Add(new GameEvent(GameEventType.Park, t.Id, bay));
+            }
             ScoopAll(r.Events);
             RefreshPhase();
             history.Add(id);
@@ -218,9 +239,10 @@ namespace SnackJam.Rules
                 Phase = Phase.Won;
                 return;
             }
-            var anyCanExit = parking.Movable().Count > 0;
-            var canDeploy = anyCanExit && !bays.IsFull;
-            var canUseExtraBay = !boosterUsed && anyCanExit && bays.IsFull;
+            var free = bays.Capacity - bays.Occupied;
+            var needs = parking.Movable().Select(Need).ToList();
+            var canDeploy = needs.Any(n => n <= free);
+            var canUseExtraBay = !boosterUsed && needs.Any(n => n <= free + 1);
             Phase = canDeploy || canUseExtraBay ? Phase.Playing : Phase.Lost;
         }
     }

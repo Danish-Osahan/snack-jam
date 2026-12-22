@@ -110,7 +110,7 @@ const HAND: Record<number, RawLevel> = {
 // Every truck is at least 2 cells long, so its shape shows which way it drives; `long` is the chance of 3.
 // Lots are packed (about 75-85% of cells taken), so a hard level is a real jam.
 const SPECS: Record<number, Spec> = {
-  3: { band: "tutorial", grid: [4, 5], trucks: 4, colors: 3, bays: 3, piles: 2 },
+  3: { band: "tutorial", grid: [4, 5], trucks: 4, colors: 3, bays: 3, piles: 2, tutorial: "Serve the NEXT customer first: bigger tips, and your chain grows." },
   5: {
     band: "easy",
     grid: [4, 6],

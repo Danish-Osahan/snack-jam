@@ -40,9 +40,11 @@ namespace SnackJam.Rules
         public bool Hidden;
         /// <summary>Canyon: padlocked until the truck carrying its key (1-based index into Trucks) has left the lot. 0 = free.</summary>
         public int LockedBy;
+        /// <summary>Blossom: tied by ribbon to this truck (1-based index into Trucks; both name each other). A tap on either drives both out. 0 = free.</summary>
+        public int TiedTo;
     }
 
-    public enum World { Night, Beach, Snow, Park, Canyon }
+    public enum World { Night, Beach, Snow, Park, Canyon, Blossom, Harbour, Harvest }
 
     public sealed class LevelDef
     {
@@ -66,6 +68,10 @@ namespace SnackJam.Rules
         public int Window;
         /// <summary>Park: barriers on empty cells; each blocks the road until Opens trucks have left the lot.</summary>
         public List<(int X, int Y, int Opens)> Gates = new();
+        /// <summary>Harbour: the lot side whose exit is a ferry slip, or null. Trucks leaving that way board the ferry.</summary>
+        public Facing? Ferry;
+        /// <summary>Harvest: tractors on empty cells. Each rolls one cell along its facing after every truck leaves the lot.</summary>
+        public List<(int X, int Y, Facing Facing)> Tractors = new();
     }
 
     public sealed class TruckState
@@ -79,6 +85,7 @@ namespace SnackJam.Rules
         public int Frozen;
         public bool Hidden;
         public int LockedBy;
+        public int TiedTo;
         public int Filled;
         public int? BayIndex;
         public bool Departed;
@@ -112,7 +119,7 @@ namespace SnackJam.Rules
     public sealed class TapResult
     {
         public bool Ok;
-        /// <summary>not_playing | invalid_truck | path_blocked | snowed_in | locked | flooded | gate_closed | bays_full, or null when Ok.</summary>
+        /// <summary>not_playing | invalid_truck | path_blocked | snowed_in | locked | flooded | gate_closed | ferry_away | bays_full, or null when Ok.</summary>
         public string Reason;
         public List<GameEvent> Events = new();
     }

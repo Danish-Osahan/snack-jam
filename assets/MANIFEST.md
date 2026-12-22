@@ -17,3 +17,7 @@ Every shipped asset needs a row. Never use assets taken from another game.
 | `unity/SnackJam/Assets/_Project/Resources/UI/{crate_glow,icon_coins}.png` | Generated radial glow with rays, three-coin stack (own code) | Python / PIL | 2026-12-19 | Own work |
 | `art/blender/renders/{garage_red_stripes,fleet_stripes}.png` | Garage and decal-plate design renders, `art/blender/rewards.py -- garage` / `-- fleet` (own code) | Blender 5.3.1, Cycles | 2026-12-19 | Own work |
 | `unity/SnackJam/Assets/_Project/Resources/UI/icon_ad.png` | Ad button icon: dark tile, white play triangle (own code) | Python / PIL | 2026-12-19 | Own work |
+| `unity/SnackJam/Assets/_Project/Resources/Audio/music0..8.mp3` | Pixabay tracks, trimmed ≤80 s with fades, loudness-matched: 0 Good Night Lofi, 1 Let it Snow Music Box, 2 Coconut Island, 3 Happy Ukulele, 4 Cowboy Riding, 5 Relaxing Koto, 6 Seven Seas Shanty, 7 Upbeat Country, 8 Children Ukulele Upbeat | pixabay.com | 2026-12-21 | Pixabay Content License (use in a game OK; no standalone resale) |
+| `unity/SnackJam/Assets/_Project/Resources/Audio/{drive,click}.wav` | Pixabay sound effects (truck drive-by, button click) | pixabay.com | 2026-12-21 | Pixabay Content License |
+| `unity/SnackJam/Assets/_Project/Resources/UI/sky_{autumn,blossom,harbor}.png` | Generated gradients (own code) | Python / PIL | 2026-12-21 | Own work |
+| `unity/SnackJam/Assets/_Project/Resources/UI/dish_*_*.png`, `Resources/Models/dish_*_*.fbx` | Per-world dishes and icons, `art/blender/dishes.py` (own code) | Blender, Cycles | 2026-12-22 | Own work |

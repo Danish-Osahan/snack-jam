@@ -47,6 +47,15 @@ namespace SnackJam.Game
         /// anything else the day festival tune. ponytail: each is a generated 32-beat loop (~15-20 s); swap for composed
         /// tracks in a real audio pass.
         /// </summary>
+        /// <summary>The loop for a world (see <see cref="Music"/>); the park is the day festival. 8 is the menu theme.</summary>
+        public const int MenuSong = 8;
+
+        public static int SongOf(Rules.World w) => w switch
+        {
+            Rules.World.Snow => 1, Rules.World.Beach => 2, Rules.World.Park => 3, Rules.World.Canyon => 4,
+            Rules.World.Blossom => 5, Rules.World.Harbour => 6, Rules.World.Harvest => 7, _ => 0,
+        };
+
         public static void Music(int world = -1, bool on = true)
         {
             if (music == null)
@@ -55,12 +64,12 @@ namespace SnackJam.Game
                 Object.DontDestroyOnLoad(go);
                 music = go.AddComponent<AudioSource>();
                 music.loop = true;
-                music.volume = 0.2f;
+                music.volume = 0.3f;
                 music.mute = !MusicOn;
             }
             if (!on) { music.Stop(); return; }
             if (world == playing && music.isPlaying) return;
-            if (!Songs.TryGetValue(world, out var clip)) Songs[world] = clip = Tune(world);
+            if (!Songs.TryGetValue(world, out var clip)) Songs[world] = clip = Resources.Load<AudioClip>($"Audio/music{world}") ?? Tune(world); // recorded track if there is one
             playing = world;
             music.clip = clip;
             music.Play();
@@ -139,6 +148,45 @@ namespace SnackJam.Game
             Bass = new[] { 40, 40, 36, 36, 38, 38, 40, 40 },
         };
 
+        static readonly Song Blossom = new()
+        {
+            Bpm = 88, Decay = 6, Bright = 0.4f, Ticks = false,
+            Mel = new[] // D major pentatonic, plucked like a koto, unhurried
+            {
+                74, 0, 76, 0, 78, 0, 81, 0,  78, 0, 76, 0, 74, 0, 0, 0,
+                71, 0, 74, 0, 76, 78, 76, 0,  74, 0, 0, 0, 0, 0, 0, 0,
+                81, 0, 83, 0, 81, 0, 78, 76,  78, 0, 81, 0, 76, 0, 0, 0,
+                74, 0, 71, 0, 69, 0, 71, 74,  74, 0, 0, 0, 0, 0, 0, 0,
+            },
+            Bass = new[] { 50, 50, 47, 47, 43, 43, 45, 45 },
+        };
+
+        static readonly Song Harbour = new()
+        {
+            Bpm = 104, Decay = 5, Bright = 0.3f, Swing = 0.2f,
+            Mel = new[] // D dorian, a rolling sea-shanty swing
+            {
+                62, 0, 65, 67, 69, 0, 67, 65,  64, 0, 60, 0, 62, 0, 0, 0,
+                62, 0, 65, 67, 69, 0, 72, 0,  71, 0, 69, 67, 69, 0, 0, 0,
+                74, 0, 72, 69, 67, 0, 69, 71,  72, 0, 69, 0, 67, 0, 64, 0,
+                65, 0, 64, 62, 60, 0, 64, 0,  62, 0, 0, 0, 0, 0, 0, 0,
+            },
+            Bass = new[] { 38, 38, 36, 36, 43, 43, 38, 38 },
+        };
+
+        static readonly Song Harvest = new()
+        {
+            Bpm = 124, Decay = 8, Bright = 0.5f, Shaker = true,
+            Mel = new[] // G major hoedown, fiddle-quick
+            {
+                79, 81, 83, 0, 83, 81, 79, 0,  76, 79, 81, 0, 79, 0, 0, 0,
+                79, 81, 83, 86, 88, 0, 86, 83,  81, 0, 83, 81, 79, 0, 0, 0,
+                84, 0, 83, 81, 79, 0, 81, 83,  86, 0, 83, 0, 81, 0, 79, 0,
+                76, 79, 81, 83, 81, 79, 76, 0,  79, 0, 0, 0, 0, 0, 0, 0,
+            },
+            Bass = new[] { 43, 43, 48, 48, 50, 50, 43, 43 },
+        };
+
         /// <summary>Loudest sample of a world's loop (tests: audible, never clipping).</summary>
         public static float TunePeak(int world)
         {
@@ -152,7 +200,7 @@ namespace SnackJam.Game
 
         static AudioClip Tune(int world)
         {
-            var song = world switch { 0 => Night, 1 => Snow, 2 => Beach, 4 => Canyon, _ => Day };
+            var song = world switch { 0 => Night, 1 => Snow, 2 => Beach, 4 => Canyon, 5 => Blossom, 6 => Harbour, 7 => Harvest, _ => Day };
             var beat = 60 / song.Bpm;
             var n = (int)(32 * beat * Rate);
             var data = new float[n];
@@ -171,7 +219,7 @@ namespace SnackJam.Game
                         Pluck(data, t0, Hz(b == 0 ? root : root + (b == 2 ? 7 : 12)), beat * 0.9f, b == 0 ? 0.18f : 0.07f, 4, 0.1f, false);
                     else if (song == Canyon) // lope: root on the beat, fifth on the swung off-beat
                         Pluck(data, t0 + (b % 2) * beat * (0.5f + song.Swing), Hz(b % 2 == 0 ? root : root + 7), beat * 0.5f, 0.17f, 6, 0.2f, false);
-                    else if (song == Beach) // bouncy root-fifth
+                    else if (song == Beach || song == Harbour || song == Harvest) // bouncy root-fifth
                         Pluck(data, t0, Hz(b % 2 == 0 ? root : root + 7), beat * 0.6f, 0.17f, 8, 0.2f, false);
                     else
                         Pluck(data, t0, Hz(root), beat * 0.9f, b % 2 == 0 ? 0.2f : 0.12f, song == Night ? 2.5f : 4, 0.15f, false);
@@ -214,6 +262,9 @@ namespace SnackJam.Game
             }
         }
 
+        /// <summary>Pitch of step <paramref name="n"/> up a major pentatonic scale: rising sounds that always sound sweet.</summary>
+        public static float Pentatonic(int n) => Mathf.Pow(2, (new[] { 0, 2, 4, 7, 9 }[n % 5] + 12 * (n / 5)) / 12f);
+
         /// <summary>Plays a named effect; <paramref name="pitch"/> shifts it (e.g. rising clinks).</summary>
         public static void Play(string name, float pitch = 1, float volume = 1)
         {
@@ -224,21 +275,22 @@ namespace SnackJam.Game
                 Object.DontDestroyOnLoad(go);
                 src = go.AddComponent<AudioSource>();
             }
-            if (!Clips.TryGetValue(name, out var clip)) Clips[name] = clip = Make(name);
+            if (!Clips.TryGetValue(name, out var clip)) Clips[name] = clip = Resources.Load<AudioClip>($"Audio/{name}") ?? Make(name); // recorded effect if there is one
             if (clip == null) return;
-            src.pitch = pitch * Random.Range(0.97f, 1.03f);
+            src.pitch = pitch * Random.Range(0.99f, 1.01f); // tiny wobble only, so scales stay in tune
             src.PlayOneShot(clip, volume);
         }
 
         static AudioClip Make(string name) => name switch
         {
-            "tap" => Clip(name, 0.07f, (t, d) => Sine(Sweep(t, d, 620, 940)) * Env(t, d, 0.004f) * 0.35f),
+            "click" => Clip(name, 0.08f, (t, d) => (Sine(988 * t) + Sine(1976 * t) * 0.2f) * Soft(t, d, 0.002f, 55) * 0.22f), // soft button pop
             "blocked" => Clip(name, 0.18f, (t, d) => Tri(Sweep(t, d, 150, 95)) * Env(t, d, 0.005f) * 0.5f),
-            "park" => Clip(name, 0.14f, (t, d) => (Sine(Sweep(t, d, 180, 110)) * 0.6f + Noise() * 0.15f) * Env(t, d, 0.003f) * 0.6f),
-            "coin" => Clip(name, 0.22f, (t, d) => (Sine((t < 0.06f ? 1568 : 2093) * t) + Sine((t < 0.06f ? 3136 : 4186) * t) * 0.25f) * Mathf.Exp(-t * 14) * 0.2f),
-            "clink" => Clip(name, 0.16f, (t, d) => (Sine(2100 * t) + Sine(3170 * t) * 0.5f) * Mathf.Exp(-t * 32) * 0.22f),
-            "depart" => Clip(name, 0.45f, (t, d) => Noise() * Mathf.Sin(Mathf.PI * t / d) * 0.12f + Sine(1320 * t) * Mathf.Exp(-t * 9) * 0.18f * (t > 0.05f ? 1 : 0)),
-            "happy" => Clip(name, 0.32f, (t, d) => Sine((t < 0.12f ? 660 : 990) * t) * Env(t, d, 0.005f) * 0.3f),
+            "park" => Clip(name, 0.22f, (t, d) => (Sine(Sweep(t, d, 196, 165)) + Sine(880 * t) * 0.2f * Mathf.Exp(-t * 60)) * Soft(t, d, 0.005f, 18) * 0.45f), // thump with a woody tick
+            "coin" => Clip(name, 0.4f, (t, d) => (Sine(1568 * t) + Sine(3136 * t) * 0.25f * Mathf.Exp(-t * 12) + Sine(4700 * t) * 0.08f * Mathf.Exp(-t * 40)) * Soft(t, d, 0.003f, 10) * 0.2f), // bright bell, soft edge
+            "clink" => Clip(name, 0.3f, (t, d) => (Sine(1047 * t) + Sine(2094 * t) * 0.3f * Mathf.Exp(-t * 25) + Sine(3140 * t) * 0.1f * Mathf.Exp(-t * 60)) * Soft(t, d, 0.003f, 15) * 0.26f), // kalimba pluck
+            "depart" => Clip(name, 0.6f, (t, d) => Hush() * Mathf.Pow(Mathf.Sin(Mathf.PI * t / d), 2) * 0.3f), // gentle whoosh
+            "happy" => Clip(name, 0.6f, (t, d) => Sine(1047 * t) * Soft(t, d, 0.004f, 8) * 0.2f
+                                                    + (t < 0.11f ? 0 : Sine(1568 * t) * Soft(t - 0.11f, d, 0.004f, 7) * 0.17f)), // two soft bells, a fifth apart
             "sad" => Clip(name, 0.32f, (t, d) => Tri(Sweep(t, d, 440, 300)) * Env(t, d, 0.01f) * 0.3f),
             "combo" => Clip(name, 0.3f, (t, d) => Sine(Sweep(t, d, 880, 1760)) * Env(t, d, 0.005f) * 0.25f),
             "win" => Clip(name, 1.8f, (t, d) =>
@@ -285,5 +337,9 @@ namespace SnackJam.Game
         static float Tri(float cycles) => 1 - 4 * Mathf.Abs(cycles - Mathf.Floor(cycles + 0.5f));
         static float Noise() => Random.value * 2 - 1;
         static float Env(float t, float d, float attack) => Mathf.Min(1, t / attack) * Mathf.Pow(1 - t / d, 2);
+        // A gentle attack, an exponential ring-out, and a fade to zero at the clip's end so nothing clicks.
+        static float Soft(float t, float d, float attack, float decay) => Mathf.Min(1, t / attack) * Mathf.Exp(-t * decay) * Mathf.Min(1, (d - t) * 40);
+        static float hush;
+        static float Hush() => hush += (Noise() - hush) * 0.12f; // low-passed noise: air, not hiss
     }
 }

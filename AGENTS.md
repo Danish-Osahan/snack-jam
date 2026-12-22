@@ -8,7 +8,8 @@ Snack Jam is a mobile puzzle game: tap food trucks out of a jammed parking lot i
 
 | Path | What |
 |---|---|
-| `docs/PROGRESS.md` | What is done and what is still open. Update every session |
+| `docs/BOARD.md` | Work board: tickets SJ-n in To do / In progress / Done. Update as you work |
+| `docs/PROGRESS.md` | History of what was done. Update every session |
 | `docs/MASTER_PLAN.md` | Current plan. Source of truth for roadmap and Rules v2 |
 | `docs/superpowers/specs/…design.md` | Design spec v1. Rules in §5 are being replaced by Master Plan §3 |
 | `docs/rnd/…rnd.md` | Market research |

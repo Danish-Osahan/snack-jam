@@ -19,7 +19,9 @@ namespace SnackJam.Rules
         {
             public string Band;
             public World World;
-            public int W, H, Trucks, Colors, Bays, Piles, Blockers, Tide, Frozen, Gates, Hidden, Locks;
+            public int W, H, Trucks, Colors, Bays, Piles, Blockers, Tide, Frozen, Gates, Hidden, Locks, Ties, Tractors;
+            public bool Ferry;
+            public bool Twisty => Locks > 0 || Ties > 0 || Ferry || Tractors > 0;
             public double Long;
         }
 
@@ -40,9 +42,24 @@ namespace SnackJam.Rules
         /// <summary>Red Canyon, the first new world: 40 levels that bring padlocked trucks.</summary>
         public const int CanyonFirst = CuratedLevels + 1, CanyonLast = CuratedLevels + 40;
 
-        /// <summary>The world a generated level belongs to: Canyon first, then 20-level chapters cycling Night, Beach, Snow, Park.
-        /// ponytail: the cycle stays until Harbour, Blossom and Harvest are built; then 40 levels a world.</summary>
-        public static World WorldOf(int id) => id <= CuratedLevels ? World.Night : id <= CanyonLast ? World.Canyon : Cycle[(id - CuratedLevels - 1) / 20 % 4];
+        /// <summary>After the curated 60, the four new worlds in turn, 40 levels each, each bringing its twist.</summary>
+        static readonly World[] Fresh = { World.Canyon, World.Blossom, World.Harbour, World.Harvest };
+        static readonly World[] Every = { World.Night, World.Beach, World.Snow, World.Park, World.Canyon, World.Blossom, World.Harbour, World.Harvest };
+
+        /// <summary>First level of a new world's first visit (its lesson), or 0.</summary>
+        public static int FirstOf(World w) => Array.IndexOf(Fresh, w) is var i and >= 0 ? CuratedLevels + 1 + i * 40 : 0;
+
+        /// <summary>The world a generated level belongs to: Canyon, Blossom, Harbour, Harvest, then 40-level visits to all eight in turn.</summary>
+        public static World WorldOf(int id) => id <= CuratedLevels ? World.Night
+            : id <= CuratedLevels + 160 ? Fresh[(id - CuratedLevels - 1) / 40] : Every[(id - CuratedLevels - 161) / 40 % 8];
+
+        static readonly Dictionary<World, string> Lessons = new()
+        {
+            [World.Canyon] = "Padlocked! It can't leave until the truck with the matching key has gone.",
+            [World.Blossom] = "Tied together! Tap one and both drive out, so both roads must be clear.",
+            [World.Harbour] = "The ferry! It takes 2 trucks across, then it's back after 2 more leave by road.",
+            [World.Harvest] = "Tractor! It rolls one space every time a truck leaves. Plan around it.",
+        };
 
         /// <summary>
         /// What to build for level id (above the curated ones). Lots start as big as the curated finale's and grow
@@ -77,12 +94,15 @@ namespace SnackJam.Rules
                     case World.Snow: s.Frozen = 2 + tier / 3 + (band == "hard" ? 1 : 0); break;
                     case World.Park: s.Gates = 1 + r.Next(0, 2); s.Hidden = 2 + tier / 3; break;
                     case World.Canyon: s.Locks = Math.Min(3, 1 + tier / 2 + (band == "hard" ? 1 : 0)); break;
+                    case World.Blossom: s.Ties = Math.Min(3, 1 + tier / 2 + (band == "hard" ? 1 : 0)); break;
+                    case World.Harbour: s.Ferry = true; break;
+                    case World.Harvest: s.Tractors = Math.Min(2, 1 + tier / 3 + (band == "hard" ? 1 : 0)); break;
                     default: s.Blockers = 2; break;
                 }
             }
             Add(s.World);
             // Mix in a second world's mechanic: never on easy (the breather), half the time on medium, hard always from the second lap.
-            var learning = s.World == World.Canyon && id < CanyonFirst + 20; // locks alone while they are new
+            var learning = FirstOf(s.World) is var f and > 0 && id < f + 20; // a new twist alone while it is new
             if (!learning && band != "easy" && ((band == "hard" && lap >= 1) || r.NextDouble() < 0.5)) Add(Cycle[(chapter + 1 + r.Next(0, 3)) % 4]);
             return s;
         }
@@ -107,16 +127,21 @@ namespace SnackJam.Rules
         }
 
         /// <summary>
-        /// A padlock that changes nothing is a dud: with the locks taken off, random play must win clearly more often (by 0.06), so
-        /// the locked truck was a move the player wants and has to plan the key for. Level 61 (the lesson) is exempt.
+        /// A twist that changes nothing is a dud: with the padlocks, ribbons, ferry and tractors taken away, random play must win
+        /// clearly more often (by 0.06), so the twist is something the player has to plan for. A world's lesson level is exempt.
         /// </summary>
-        public static bool LockMatters(LevelDef level, double rate, int runs, int seed)
+        public static bool TwistMatters(LevelDef level, double rate, int runs, int seed)
         {
-            var keys = level.Trucks.Select(t => t.LockedBy).ToList();
-            level.Trucks.ForEach(t => t.LockedBy = 0);
+            var keys = level.Trucks.Select(t => (t.LockedBy, t.TiedTo)).ToList();
+            var (ferry, tractors) = (level.Ferry, level.Tractors);
+            level.Trucks.ForEach(t => (t.LockedBy, t.TiedTo) = (0, 0));
+            (level.Ferry, level.Tractors) = (null, new());
             var open = RandomWinRate(level, runs, seed + 1); // its own dice: the same seed would replay the same taps
-            for (var i = 0; i < keys.Count; i++) level.Trucks[i].LockedBy = keys[i];
-            return open - rate >= 0.06;
+            var open2 = open - rate >= 0.06 ? RandomWinRate(level, 4 * runs, seed + 2) : 0;
+            for (var i = 0; i < keys.Count; i++) (level.Trucks[i].LockedBy, level.Trucks[i].TiedTo) = keys[i];
+            (level.Ferry, level.Tractors) = (ferry, tractors);
+            // Confirm on fresh dice both ways: across 300 candidates a dud twist passes one noisy check by luck alone.
+            return open - rate >= 0.06 && open2 - RandomWinRate(level, 4 * runs, seed + 3) >= 0.05;
         }
 
         public static string BandFor(double rate) => rate >= 0.8 ? "tutorial" : rate >= 0.4 ? "easy" : rate >= 0.15 ? "medium" : "hard";
@@ -132,14 +157,17 @@ namespace SnackJam.Rules
                 var seed = id * 10_000 + a;
                 var level = Build(id, spec, seed);
                 if (level == null) continue;
-                var rate = RandomWinRate(level, runs, seed);
+                // Screen cheaply; measure properly only near the band. ponytail: 150 screening runs, raise if bands drift.
+                var rate = RandomWinRate(level, Math.Min(runs, 150), seed);
                 if (rate == 0) continue;
+                if (runs > 150 && rate >= lo - 0.05 && rate <= hi + 0.05) rate = RandomWinRate(level, runs, seed);
                 if (rate >= lo && rate <= hi)
                 {
-                    if (spec.Locks > 0 && id != CanyonFirst && !LockMatters(level, rate, runs, seed)) continue;
+                    if (spec.Twisty && id != FirstOf(spec.World) && !TwistMatters(level, rate, runs, seed)) continue;
                     return (level, rate, true);
                 }
-                if (best == null || Math.Abs(rate - mid) < Math.Abs(best.Value.rate - mid)) best = (level, rate);
+                if ((best == null || Math.Abs(rate - mid) < Math.Abs(best.Value.rate - mid))
+                    && (!spec.Twisty || id == FirstOf(spec.World) || TwistMatters(level, rate, runs, seed))) best = (level, rate); // fallback keeps a real twist too
             }
             // Too hard (or nothing solvable): ease off and try again; the floor keeps late lots from shrinking to nothing.
             var tooHard = best == null || best.Value.rate < lo;
@@ -152,6 +180,8 @@ namespace SnackJam.Rules
                 spec.Hidden = Math.Max(0, spec.Hidden - 1);
                 spec.Blockers = Math.Max(0, spec.Blockers - 1);
                 spec.Locks = Math.Max(Math.Min(spec.Locks, 1), spec.Locks - 1); // a Canyon level keeps one lock
+                spec.Ties = Math.Max(Math.Min(spec.Ties, 1), spec.Ties - 1);
+                spec.Tractors = Math.Max(Math.Min(spec.Tractors, 1), spec.Tractors - 1);
                 return Generate(id, spec, attempts, runs);
             }
             if (best != null) return (best.Value.level, best.Value.rate, false);
@@ -170,7 +200,7 @@ namespace SnackJam.Rules
             var level = new LevelDef
             {
                 Id = id, Bays = spec.Bays, GridWidth = gw, GridHeight = gh, Band = spec.Band, World = spec.World, Window = 3,
-                Tutorial = id == CanyonFirst ? "Padlocked! It can't leave until the truck with the matching key has gone." : null,
+                Tutorial = id == FirstOf(spec.World) ? Lessons[spec.World] : null,
                 TideRows = spec.Tide > 0 ? 1 : 0, TidePeriod = spec.Tide,
             };
 
@@ -250,9 +280,54 @@ namespace SnackJam.Rules
             }
             if (keyOf.Count < Math.Min(spec.Locks, 1)) return null;
 
-            // Mystery trucks: only ones that start boxed in, so the reveal means something. Never a key truck.
-            var boxed = trucks.Where(t => Road(t).Any(taken.Contains) && !keyOf.ContainsValue(t)).ToList();
-            for (var k = 0; k < spec.Hidden && boxed.Count > 0; k++)
+            // Ribbons: a pair leaves together when the later-placed one would, so the earlier one's road must already be clear of
+            // everything placed between them. Close together, so the ribbon between their roofs stays short.
+            var mateOf = new Dictionary<TruckDef, TruckDef>();
+            bool Free(TruckDef t) => t.Frozen == 0 && !keyOf.ContainsKey(t) && !keyOf.ContainsValue(t) && !mateOf.ContainsKey(t);
+            for (var k = 0; k < spec.Ties; k++)
+            {
+                var pairs = (from i in Enumerable.Range(0, trucks.Count)
+                             where Free(trucks[i])
+                             from j in Enumerable.Range(i + 1, trucks.Count - i - 1)
+                             where Free(trucks[j]) && Math.Abs(trucks[i].X - trucks[j].X) + Math.Abs(trucks[i].Y - trucks[j].Y) <= 3
+                                 && !Enumerable.Range(i + 1, j - i - 1).Any(m => Road(trucks[i]).Any(Body(trucks[m]).Contains))
+                             select (trucks[i], trucks[j])).ToList();
+                if (pairs.Count == 0) break;
+                var (a, b) = pairs[r.Next(pairs.Count)];
+                (mateOf[a], mateOf[b]) = (b, a);
+            }
+            if (mateOf.Count < 2 * Math.Min(spec.Ties, 1)) return null;
+
+            // Ferry on the side (left or right) more trucks drive out of; it only bites with at least three of them.
+            if (spec.Ferry)
+            {
+                var side = trucks.Count(t => t.Facing == Facing.W) + r.NextDouble() > trucks.Count(t => t.Facing == Facing.E) + r.NextDouble() ? Facing.W : Facing.E;
+                if (trucks.Count(t => t.Facing == side) < 3) return null;
+                level.Ferry = side;
+            }
+
+            // Tractors on empty cells across the most roads out, heading somewhere they can roll.
+            for (var k = 0; k < spec.Tractors; k++)
+            {
+                (int x, int y, Facing f, double n)? best = null;
+                for (var x = 0; x < gw; x++)
+                    for (var y = 0; y < gh; y++)
+                    {
+                        if (taken.Contains((x, y))) continue;
+                        var f = (Facing)r.Next(4);
+                        var (dx, dy) = ParkingGrid.Delta(f);
+                        if (!Inside(x + dx, y + dy) || taken.Contains((x + dx, y + dy))) continue;
+                        var n = trucks.Count(t => Road(t).Contains((x, y))) + r.NextDouble() * 0.5;
+                        if (n >= 1 && (best == null || n > best.Value.n)) best = (x, y, f, n);
+                    }
+                if (best == null) return null;
+                taken.Add((best.Value.x, best.Value.y));
+                level.Tractors.Add((best.Value.x, best.Value.y, best.Value.f));
+            }
+
+            // Mystery trucks: only ones that start boxed in, so the reveal means something. Never a key truck or a tied one.
+            var boxed = trucks.Where(t => Road(t).Any(taken.Contains) && !keyOf.ContainsValue(t) && !mateOf.ContainsKey(t)).ToList();
+            for (var k = 0; k < spec.Hidden && spec.Tractors == 0 && boxed.Count > 0; k++) // a tractor can hide a road again: no mystery with it
             {
                 var j = Int(0, boxed.Count - 1);
                 boxed[j].Hidden = true;
@@ -273,6 +348,7 @@ namespace SnackJam.Rules
             Shuffle(runs, r);
             Shuffle(trucks, r); // so list order does not leak the leaving order
             foreach (var (locked, key) in keyOf) locked.LockedBy = trucks.IndexOf(key) + 1;
+            foreach (var (a, b) in mateOf) a.TiedTo = trucks.IndexOf(b) + 1;
             var cols = Enumerable.Range(0, spec.Piles).Select(_ => new List<Dish>()).ToList();
             foreach (var (c, n) in runs)
             {

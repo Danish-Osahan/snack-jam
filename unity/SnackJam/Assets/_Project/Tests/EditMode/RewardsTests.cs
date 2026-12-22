@@ -11,7 +11,7 @@ namespace SnackJam.Tests
     {
         static readonly string[] Keys = new[]
         {
-            Rewards.DayKey, Rewards.LastKey, Rewards.GiftKey, Rewards.GiftDayKey, Rewards.CratesKey, Rewards.OpenedKey,
+            Rewards.DayKey, Rewards.LastKey, Rewards.GiftKey, Rewards.GiftDayKey, Rewards.FreeKey, Rewards.FreeDayKey, Rewards.CratesKey, Rewards.OpenedKey,
             Wallet.CoinsKey, Wallet.KeyOf(Wallet.Item.Hint), Wallet.KeyOf(Wallet.Item.Tray),
         }.Concat(Rewards.Styles.SelectMany(d => new[] { Rewards.StyleKey(d.id), Rewards.ProgressKey(d.id) })).Append(Rewards.WornKey).ToArray();
         readonly Dictionary<string, (bool has, int i, string s)> saved = new();
@@ -113,6 +113,16 @@ namespace SnackJam.Tests
             Assert.That(Rewards.Gift(Mon), Is.False);
             Assert.That(Wallet.Coins, Is.EqualTo(300));
             Assert.That(Rewards.GiftsLeft(Mon.AddDays(1)), Is.EqualTo(3));
+        }
+
+        [Test]
+        public void ThreeFreeShopBoostersADay()
+        {
+            var (hints, trays) = (Wallet.Owned(Wallet.Item.Hint), Wallet.Owned(Wallet.Item.Tray));
+            for (var i = 0; i < 3; i++) Assert.That(Rewards.FreeBooster(Mon, Wallet.Item.Hint), Is.True);
+            Assert.That(Rewards.FreeBooster(Mon, Wallet.Item.Tray), Is.False);
+            Assert.That((Wallet.Owned(Wallet.Item.Hint) - hints, Wallet.Owned(Wallet.Item.Tray) - trays), Is.EqualTo((3, 0)));
+            Assert.That(Rewards.FreeLeft(Mon.AddDays(1)), Is.EqualTo(3));
         }
 
         [Test]

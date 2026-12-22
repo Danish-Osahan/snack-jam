@@ -38,6 +38,7 @@ namespace SnackJam.Game
         CrowdQueue crowd;
         CrowdState crowdStart;
         readonly List<List<Dish>> departures = new();
+        bool continued; // this level's continue ad is spent
         readonly HashSet<string> gone = new();
         readonly HashSet<string> waiting = new();
         int running;
@@ -67,6 +68,7 @@ namespace SnackJam.Game
                     else if (hud.Menus.EndsChapter(LevelId)) hud.Menus.ShowChapter(LevelId); // a new world: celebrate before moving on
                     else Ads.AfterWin(LevelId, () => Load(HasNextLevel ? LevelId + 1 : LevelId));
                 },
+                OnContinue = Continue,
                 OnDouble = () => Ads.ShowRewarded("double_coins", ok =>
                 {
                     if (!ok || Doubled) return;
@@ -223,6 +225,7 @@ namespace SnackJam.Game
             crowdStart = Rules.Crowd.Start(level.Trucks.Select(t => t.Color), level.Id);
             Crowd = crowdStart;
             departures.Clear();
+            continued = false;
             tipsBanked = false;
             Doubled = false;
             hud.AdBoosterUsed = false;
@@ -299,7 +302,7 @@ namespace SnackJam.Game
             queueLight.transform.position = new Vector3(0, 5, board.CrowdZ - 1.8f);
             queueLight.intensity = day ? 0 : 0.8f * 30f;
             crowd.Reset(Crowd);
-            Feel.Music(board.W.World switch { World.Snow => 1, World.Beach => 2, World.Canyon => 4, _ => board.W.Day ? 3 : 0 });
+            Feel.Music(Feel.SongOf(board.W.World));
             Frame();
         }
 
@@ -392,8 +395,7 @@ namespace SnackJam.Game
             int x = t.X + dx, y = t.Y + dy;
             for (; x >= 0 && y >= 0 && x < Controller.Level.GridWidth && y < Controller.Level.GridHeight; x += dx, y += dy)
             {
-                var stop = Controller.Trucks.Any(o => o.Id != id && !o.Departed && o.BayIndex == null && ParkingGrid.Cells(o.X, o.Y, o.Facing, o.Length).Contains((x, y)))
-                    || Controller.Level.Blockers.Contains((x, y)) || Controller.GateClosed(x, y);
+                var stop = Controller.IsOccupied(x, y, id, Controller.Mate(id)?.Id) || Controller.GateClosed(x, y);
                 Dot(n++, board.Cell(x, y), stop);
                 if (stop) { clear = false; break; }
             }
@@ -434,11 +436,20 @@ namespace SnackJam.Game
             if (!r.Ok)
             {
                 if (r.Reason != "busy") { Feel.Play("blocked"); Feel.Haptic(Feel.Buzz.Medium); }
-                if (r.Reason is "path_blocked" or "gate_closed" && board.Trucks.TryGetValue(id, out var t) && bumping.Add(t))
+                // A tied truck whose own road is clear is held back by its mate's: that one bumps.
+                var stuck = Controller.Mate(id) is { } mate && Controller.OwnRoadClear(id) ? mate.Id : id;
+                if (stuck != id && board.Trucks.TryGetValue(id, out var tied)) { StartCoroutine(Wiggle(tied)); hud.Float(tied.position + Vector3.up, "Tied! Clear both roads"); }
+                if (r.Reason is "path_blocked" or "gate_closed" && board.Trucks.TryGetValue(stuck, out var t) && bumping.Add(t))
                 {
-                    ShowBlocked(t, Controller.Truck(id));
+                    ShowBlocked(t, Controller.Truck(stuck));
                 }
-                if (r.Reason == "bays_full" && board.Trucks.TryGetValue(id, out var f)) hud.Float(f.position + Vector3.up, "Trays full!");
+                if (r.Reason == "bays_full" && board.Trucks.TryGetValue(id, out var f))
+                    hud.Float(f.position + Vector3.up, Controller.Mate(id) != null && Controller.BayOccupied < Controller.BayCapacity ? "Tied pair needs 2 trays!" : "Trays full!");
+                if (r.Reason == "ferry_away" && board.Trucks.TryGetValue(id, out var fy))
+                {
+                    StartCoroutine(Wiggle(fy));
+                    hud.Float(fy.position + Vector3.up, $"Ferry's away! Back in {Controller.FerryBackIn}");
+                }
                 if (r.Reason is "snowed_in" or "flooded" && board.Trucks.TryGetValue(id, out var w))
                 {
                     StartCoroutine(Wiggle(w));
@@ -480,6 +491,14 @@ namespace SnackJam.Game
                 {
                     case GameEventType.Park:
                         crowd.Watch(Controller.Truck(e.TruckId).Color, board.Root.TransformPoint(TraySpot(e.Bay, Controller.Truck(e.TruckId).Length)));
+                        var i = events.IndexOf(e);
+                        if (i + 1 < events.Count && events[i + 1].Type == GameEventType.Park)
+                        {
+                            // A tied pair: both set off together, the second a beat behind.
+                            StartCoroutine(DriveToTray(t, Controller.Truck(e.TruckId), e.Bay));
+                            yield return new WaitForSeconds(0.6f); // far enough behind that the two never overlap on the ring road
+                            break;
+                        }
                         yield return DriveToTray(t, Controller.Truck(e.TruckId), e.Bay);
                         Feel.Play("park");
                         break;
@@ -504,27 +523,23 @@ namespace SnackJam.Game
                         if (served[s].Match && !waiting.Contains(e.TruckId)) Chained(t, served[s].Tip, out mult);
                         else if (!served[s].Match) BreakChain();
                         Feel.Play("depart");
-                        Feel.Play(served[s].Match ? "happy" : "sad", 1, 0.8f);
+                        Feel.Play(served[s].Match ? "happy" : "sad", 1, 0.75f);
                         Feel.Haptic(served[s].Match ? Feel.Buzz.Light : Feel.Buzz.Medium);
                         if (served[s].Index > 0 && crowd.People.Count > 0)
                         {
                             // Someone was served before the front customer: they sulk and the crowd's mood drops.
                             crowd.Sulk();
-                            hud.Float(crowd.People[0].Root.position + new Vector3(-0.75f, 1.3f, 0), served[s].SkippedVip ? "-2" : "-1", "sad");
+                            hud.Float(crowd.People[0].Root.position + new Vector3(-0.75f, 1.3f, 0), served[s].SkippedVip ? "Skipped the line -2" : "Skipped the line -1", "sad");
                             hud.Mood(true);
+                            hud.ShakeNext();
                         }
                         else if (served[s].Match) hud.Mood(false);
                         hud.Float(t.position + Vector3.up * 1.2f, (served[s].IsVip && served[s].Match ? $"VIP +{served[s].Tip}" : $"+{served[s].Tip}") + (mult > 1 ? $" ×{mult:0.#}" : ""));
                         s++;
                         board.Trucks.Remove(e.TruckId);
                         gone.Add(e.TruckId);
-                        if (Chain >= Mathf.Max(2, Targets[0]))
-                        {
-                            var trail = t.gameObject.AddComponent<Trail>();
-                            (trail.Id, trail.Gold, trail.Length) = (worn, Trails.Gold(worn), Controller.Truck(e.TruckId).Length);
-                            trail.Heat = Mathf.Clamp01((float)(Chain - Targets[0]) / Mathf.Max(1, Targets[2] - Targets[0]));
-                            trail.Blaze = Chain >= Targets[2];
-                        }
+                        Rope.Cut(t); // a leaving truck breaks its tie
+                        Wear(t, Controller.Truck(e.TruckId).Length);
                         StartCoroutine(DriveOff(t));
                         yield return new WaitForSeconds(0.15f);
                         break;
@@ -568,11 +583,24 @@ namespace SnackJam.Game
         float lastDepart = -10;
 
         /// <summary>
+        /// The worn trail on a moving truck (it was bought, so it always shows); the clean chain heats it.
+        /// </summary>
+        void Wear(Transform t, int length)
+        {
+            if (!t.TryGetComponent<Trail>(out var trail)) trail = t.gameObject.AddComponent<Trail>();
+            (trail.Id, trail.Gold, trail.Length) = (worn, Trails.Gold(worn), length);
+            trail.Heat = Mathf.Clamp01((float)(Chain - Targets[0]) / Mathf.Max(1, Targets[2] - Targets[0]));
+            trail.Blaze = Chain >= Targets[2];
+        }
+
+        /// <summary>
         /// Drive out of the lot along the truck's facing onto the ring road, round the ring to the top road, along it to
         /// the tray, and in. Corners are rounded so the truck steers through them.
         /// </summary>
         IEnumerator DriveToTray(Transform t, TruckState truck, int bay)
         {
+            Rope.Cut(t); // a tied pair's job is done once it sets off; a rope between two moving trucks only tangles
+            Wear(t, truck.Length); // the worn trail shows from the first drive out of the lot
             float rx = board.RingX, rz = board.RingZ;
             var (dx, dy) = ParkingGrid.Delta(truck.Facing);
             var p = t.position;
@@ -626,6 +654,7 @@ namespace SnackJam.Game
             var yaw = t.eulerAngles.y;
             var seg = 1;
             var wheels = TrailShow.Wheels(t.gameObject);
+            if (!reverse) Feel.Play("drive", Random.Range(0.95f, 1.08f), 0.6f); // whoosh as it pulls away
             while (d < total && t != null)
             {
                 var dt = Time.deltaTime;
@@ -709,7 +738,7 @@ namespace SnackJam.Game
             if (truck == null) { Destroy(d.gameObject); yield break; }
             yield return Tween.Move(d, truck.position + Vector3.up * 0.9f, 0.3f, 0.8f);
             Destroy(d.gameObject);
-            Feel.Play("clink", 1 + (fill.TryGetValue(truck != null ? truck.name : "", out var f0) ? f0 : 0) * 0.12f, 0.7f);
+            Feel.Play("clink", Feel.Pentatonic(fill.TryGetValue(truck != null ? truck.name : "", out var f0) ? f0 : 0), 0.7f); // climbs a scale as the truck fills
             if (truck != null && fill.TryGetValue(truck.name, out var n)) board.SetFill(truck.name, fill[truck.name] = n + 1); // a bead lights as the serving lands
         }
 
@@ -721,10 +750,11 @@ namespace SnackJam.Game
         {
             var taken = new Dictionary<(int, int), string>();
             foreach (var b in Controller.Level.Blockers) taken[(b.X, b.Y)] = null;
+            foreach (var tr in Controller.Tractors) taken[(tr.X, tr.Y)] = null;
             foreach (var g in Controller.Level.Gates)
                 if (Controller.GateClosed(g.X, g.Y)) taken[(g.X, g.Y)] = null;
             foreach (var o in Controller.Trucks)
-                if (o.Id != truck.Id && !o.Departed && o.BayIndex == null)
+                if (o.Id != truck.Id && o.Id != Controller.Mate(truck.Id)?.Id && !o.Departed && o.BayIndex == null)
                     foreach (var c in ParkingGrid.Cells(o.X, o.Y, o.Facing, o.Length)) taken[c] = o.Id;
             var (dx, dy) = ParkingGrid.Delta(truck.Facing);
             int gap = 0, x = truck.X + dx, y = truck.Y + dy;
@@ -842,17 +872,41 @@ namespace SnackJam.Game
         public void Undo()
         {
             if (Busy || !Controller.CanUndo) return;
-            if (UndosLeft == 0 && UndoCredit == 0) { hud.OfferBuy(null, Undo, () => UndoCredit++); return; }
-            var trayOut = !Controller.ExtraBayAvailable;
-            if (!Controller.Undo()) return;
-            BreakChain();
+            if (UndosLeft == 0 && UndoCredit == 0) { hud.OfferBuy(null, () => { }, () => UndoCredit++); return; } // bought undos wait on the button, the next tap uses one
+            if (!TakeBack()) return;
             if (UndosLeft > 0) undos++; else UndoCredit--;
-            if (trayOut && Controller.ExtraBayAvailable) Wallet.Give(Wallet.Item.Tray); // undoing the extra tray gives it back
             Stats.Add(Stats.Undos);
             Analytics.Booster("undo");
+            Rebuild();
+        }
+
+        /// <summary>One move back, without counting it against the level's undos.</summary>
+        bool TakeBack()
+        {
+            var trayOut = !Controller.ExtraBayAvailable;
+            if (!Controller.Undo()) return false;
+            BreakChain();
+            if (trayOut && Controller.ExtraBayAvailable) Wallet.Give(Wallet.Item.Tray); // undoing the extra tray gives it back
             departures.RemoveAt(departures.Count - 1);
             Crowd = Rules.Crowd.Replay(crowdStart, departures.SelectMany(d => d));
-            Rebuild();
+            return true;
+        }
+
+        public const int ContinueMoves = 3;
+        public bool CanContinue => !continued && Controller.Phase == Phase.Lost && Controller.CanUndo;
+
+        /// <summary>The lose screen's continue: a rewarded ad takes back the last few moves, free, once a level.</summary>
+        public void Continue()
+        {
+            if (Busy || !CanContinue) return;
+            Ads.ShowRewarded("continue", ok =>
+            {
+                if (!ok || !CanContinue) return;
+                continued = true;
+                for (var k = 0; k < ContinueMoves && Controller.CanUndo; k++) TakeBack();
+                Analytics.Booster("continue");
+                Rebuild();
+            });
         }
 
         public void ExtraTray()
@@ -906,6 +960,22 @@ namespace SnackJam.Game
                     lk.SetActive(!lk.activeSelf);
                     if (!lk.activeSelf) { Feel.Play("tap"); hud.Float(lk.transform.position + Vector3.up * 0.5f, "Unlocked!"); }
                 }
+            }
+            for (var i = 0; i < board.Tractors.Count; i++)
+            {
+                // Rolls to its new cell after each departure, and turns round at the edge.
+                var (x, y, f) = Controller.Tractors[i];
+                var tr = board.Tractors[i];
+                tr.localPosition = Vector3.MoveTowards(tr.localPosition, board.Cell(x, y), Time.deltaTime * 2.2f * board.S);
+                tr.localRotation = Quaternion.RotateTowards(tr.localRotation, BoardView.Facing(f), Time.deltaTime * 360);
+            }
+            if (board.Ferry != null)
+            {
+                // Sails off down the water once two are aboard, and is back at the slip after two road exits.
+                var away = Controller.FerryBackIn > 0;
+                var to = away ? board.FerryDock + new Vector3(0, 0, -(board.RingZ + 9)) : board.FerryDock;
+                board.Ferry.localPosition = Vector3.MoveTowards(board.Ferry.localPosition, to, Time.deltaTime * 4) + Vector3.up * (Mathf.Sin(Time.time * 2) * 0.002f);
+                for (var k = 0; k < board.FerryDeck.Count; k++) board.FerryDeck[k].SetActive(away || k < Controller.FerryLoad);
             }
             foreach (var (id, key) in board.Keys)
                 if (key != null)

@@ -47,6 +47,12 @@ namespace SnackJam.Game
         public readonly Dictionary<string, GameObject> Locks = new(), Keys = new();
         /// <summary>Key and padlock colours: the n-th locked truck in the level and its key share colour n.</summary>
         static readonly Color32[] LockColors = { new(0xFF, 0xC9, 0x3C, 255), new(0x3E, 0xC1, 0xD3, 255), new(0xFF, 0x6F, 0xA8, 255) };
+        /// <summary>Harvest tractors, in level order.</summary>
+        public readonly List<Transform> Tractors = new();
+        /// <summary>Harbour ferry, its spot at the slip, and the two cars-aboard markers on its deck.</summary>
+        public Transform Ferry;
+        public Vector3 FerryDock;
+        public readonly List<GameObject> FerryDeck = new();
         /// <summary>Park barriers: the arm (pivot at the post) by cell; it swings up when the gate opens.</summary>
         public readonly Dictionary<(int x, int y), Transform> Gates = new();
         Transform water;
@@ -61,6 +67,8 @@ namespace SnackJam.Game
             public Color32 Sky, Ground, Road, Pave, Paint, Kerb, Dash;
             public bool Day, Planks;
             public string Landmark, Second, Roof, Outfit = "", Vehicle = "truck", Kitchen = "night";
+            /// <summary>Dish colours red, yellow, blue, green, purple (hex). Vehicles and 3D dishes take them; Night's are the art's own.</summary>
+            public string Palette = "EF476F FFB703 3A86FF 3FAE5A 9B5DE5";
             /// <summary>Decor for the top-left, top-right, bottom-left and bottom-right corners, outside the road.</summary>
             public string[] Props;
         }
@@ -69,7 +77,7 @@ namespace SnackJam.Game
         {
             World.Beach => new Look
             {
-                World = w, Day = true, Planks = true,
+                World = w, Palette = "FF6B5B FDD138 1CC8C8 A4E152 D27EEB", Day = true, Planks = true,
                 Sky = new(0xFF, 0xD2, 0xB0, 255), Ground = new(0xE8, 0xD0, 0xA4, 255), Road = new(0xD2, 0xB4, 0x80, 255),
                 Pave = new(0xC7, 0x9A, 0x62, 255), Paint = new(0xFF, 0xFF, 0xFF, 255), Kerb = new(0x9F, 0xD6, 0xD2, 255),
                 Dash = new(0xFF, 0xFF, 0xFF, 255),
@@ -78,7 +86,7 @@ namespace SnackJam.Game
             },
             World.Snow => new Look
             {
-                World = w, Day = true,
+                World = w, Palette = "C21E45 E8B23A 7EC8F2 1E7A5A 6A3D8F", Day = true,
                 // world2.py: bg DDEFF6, ground E6ECF4, ring road 7E8296, asphalt 5C6072 (no kerb), soft marks C9CED8.
                 Sky = new(0xDD, 0xEF, 0xF6, 255), Ground = new(0xE6, 0xEC, 0xF4, 255), Road = new(0x7E, 0x82, 0x96, 255),
                 Pave = new(0x5C, 0x60, 0x72, 255), Paint = new(0xC9, 0xCE, 0xD8, 255), Kerb = new(0x5C, 0x60, 0x72, 255),
@@ -88,7 +96,7 @@ namespace SnackJam.Game
             },
             World.Park => new Look
             {
-                World = w, Day = true,
+                World = w, Palette = "FF6347 FFE45C 6FC1FF 58C45A AD89EE", Day = true,
                 Sky = new(0xA8, 0xD8, 0xEE, 255), Ground = new(0x84, 0xB5, 0x6E, 255), Road = new(0x5E, 0x63, 0x70, 255),
                 Pave = new(0xB8, 0xB0, 0xA2, 255), Paint = new(0xFF, 0xFF, 0xFF, 255), Kerb = new(0xEE, 0xE8, 0xDC, 255),
                 Dash = new(0xFF, 0xD3, 0x6E, 255),
@@ -97,13 +105,43 @@ namespace SnackJam.Game
             },
             World.Canyon => new Look
             {
-                World = w, Day = true,
+                World = w, Palette = "C0502E D9A23C 4A6FA5 8FA86B 9C5A7E", Day = true,
                 // Canyon island (island.py desert): warm sand ground, terracotta paving, cactus and banded red rock.
                 Sky = new(0xFF, 0xDD, 0xB8, 255), Ground = new(0xEB, 0xC0, 0x85, 255), Road = new(0xA8, 0x6A, 0x48, 255),
                 Pave = new(0xD9, 0x9A, 0x66, 255), Paint = new(0xFF, 0xF3, 0xDF, 255), Kerb = new(0xE2, 0xB4, 0x7A, 255),
                 Dash = new(0xFF, 0xF3, 0xDF, 255),
                 Landmark = "cactus", Second = "rock_red", Outfit = "_beach", Kitchen = "canyon", Vehicle = "jeep",
                 Props = new[] { "cactus", "palm", "rock_red", "cactus" },
+            },
+            World.Blossom => new Look
+            {
+                World = w, Palette = "E8577E FFD447 3F6FD8 7CC45E BD8CEA", Day = true,
+                // Blossom island (island.py blossom): spring grass, soft grey road, pink kerbs, cherry trees and stone lanterns.
+                Sky = new(0xF9, 0xDC, 0xE8, 255), Ground = new(0xB4, 0xD8, 0x8C, 255), Road = new(0x8A, 0x82, 0x96, 255),
+                Pave = new(0xEE, 0xE2, 0xD6, 255), Paint = new(0xFF, 0xFF, 0xFF, 255), Kerb = new(0xF2, 0xC6, 0xD6, 255),
+                Dash = new(0xFF, 0xFF, 0xFF, 255),
+                Landmark = "stone_lantern", Second = "cherry", Kitchen = "blossom", Vehicle = "kei",
+                Props = new[] { "cherry", "stone_lantern", "cherry", "cherry" },
+            },
+            World.Harbour => new Look
+            {
+                World = w, Palette = "E63B2E FFC72C 1F4E99 2BA88C 724EBD", Day = true,
+                // Harbour island (island.py harbor): grey quay stone, dark asphalt, yellow dashes, crates and bollards.
+                Sky = new(0xCF, 0xE8, 0xF5, 255), Ground = new(0xBF, 0xC8, 0xD2, 255), Road = new(0x5C, 0x60, 0x72, 255),
+                Pave = new(0x9A, 0xA3, 0xB0, 255), Paint = new(0xFF, 0xFF, 0xFF, 255), Kerb = new(0xE6, 0xEC, 0xF0, 255),
+                Dash = new(0xFF, 0xC9, 0x3C, 255),
+                Landmark = "crates", Second = "bollard", Kitchen = "harbour", Vehicle = "portvan",
+                Props = new[] { "crates", "bollard", "lamp_post", "crates" },
+            },
+            World.Harvest => new Look
+            {
+                World = w, Palette = "B23A2A F0A030 4C6A9E 8A9A3A 6B2E6B", Day = true,
+                // Harvest island (island.py autumn): straw field, dirt road, hay bales and pumpkins.
+                Sky = new(0xFF, 0xE6, 0xC0, 255), Ground = new(0xD2, 0xB0, 0x62, 255), Road = new(0x8A, 0x6A, 0x4A, 255),
+                Pave = new(0xC9, 0xA8, 0x77, 255), Paint = new(0xFF, 0xF3, 0xDF, 255), Kerb = new(0xE9, 0xC4, 0x6A, 255),
+                Dash = new(0xFF, 0xF3, 0xDF, 255),
+                Landmark = "hay_bale", Second = "pumpkins", Kitchen = "harvest", Vehicle = "farmtruck",
+                Props = new[] { "hay_bale", "pine", "pumpkins", "hay_bale" },
             },
             _ => new Look
             {
@@ -127,6 +165,8 @@ namespace SnackJam.Game
         {
             this.level = level;
             W = LookOf(level.World);
+            Hues = HuesOf(W);
+            DishWorld = level.World == World.Night ? "" : level.World.ToString().ToLower();
             Root = new GameObject("Board").transform;
             Root.SetParent(parent, false);
 
@@ -137,7 +177,7 @@ namespace SnackJam.Game
             StandZ = TrayZ + 2.1f; // a little air between trays and stands: kitchen, trays and lot read as three bands
             CrowdZ = LotBottom - Ring - 2.0f - CrowdDrop; // below the ring road, bubbles clear of the bottom row, dropped into the space above the tools
             var standsW = stands.Count * StandGap;
-            ViewWidth = Mathf.Max(DesignWidth, level.GridWidth * S + 3.6f, standsW + 1.7f); // lot + ring road both sides + ground past it, near corners included
+            ViewWidth = Mathf.Max(DesignWidth, level.GridWidth * S + 3.6f + (level.Ferry != null ? 2.8f : 0), standsW + 1.7f); // lot + ring road both sides + ground past it, near corners included
             // The design picture spans stalls (StandZ + 2.3) to just under the queue (CrowdZ - 0.9).
             Focus = new Vector3(0, 0, (StandZ + 2.3f + CrowdZ + CrowdDrop - 0.9f) / 2); // framing ignores the drop: the board stays put
 
@@ -148,6 +188,52 @@ namespace SnackJam.Game
             if (ExtraSlot != null) ExtraSlot.position = TrayPos(TraySlots - 1, TraySlots);
             for (var k = 0; k < stands.Count; k++) AddStand(k, stands.Count, stands[k]);
             for (var i = 0; i < level.Trucks.Count; i++) AddTruck($"truck-{i}", level.Trucks[i]);
+            Twists();
+        }
+
+        /// <summary>Ropes between tied trucks, the ferry at its slip, the tractors.</summary>
+        void Twists()
+        {
+            var k = 0;
+            for (var i = 0; i < level.Trucks.Count; i++)
+            {
+                var j = level.Trucks[i].TiedTo - 1;
+                if (j <= i) continue;
+                // A rope from roof to roof, a bow in the middle, one colour per pair. Rope sags and swings as they move.
+                var c = LockColors[(k++ + 2) % LockColors.Length]; // pink first
+                var r = new GameObject("Rope").transform;
+                r.SetParent(Root, false);
+                var segs = new Transform[Rope.Points - 1];
+                for (var n = 0; n < segs.Length; n++) segs[n] = Part(r, PrimitiveType.Cylinder, Vector3.zero, Vector3.one, c, 0.4f).transform;
+                var bow = new GameObject("Bow").transform;
+                bow.SetParent(r, false);
+                bow.localScale = Vector3.one * S * 1.6f;
+                Tint(Spawn("bow", bow), c);
+                Vector3 Roof(int n) => new(0, 1.15f, -(level.Trucks[n].Length - 1) / 2f);
+                r.gameObject.AddComponent<Rope>().Tie(Trucks[$"truck-{i}"], Roof(i), Trucks[$"truck-{j}"], Roof(j), segs, bow, 0.09f * S);
+            }
+            foreach (var (x, y, f) in level.Tractors)
+            {
+                var t = Spawn("tractor", Root).transform;
+                t.SetLocalPositionAndRotation(Cell(x, y), Facing(f));
+                t.localScale = Vector3.one * S;
+                Tractors.Add(t);
+            }
+            if (level.Ferry is { } side)
+            {
+                // The ring road on that side runs along a quay: water beyond it, the ferry moored bow-up at the slip.
+                var sx = side == Rules.Facing.E ? 1 : -1;
+                float lo = -RingZ - 0.75f, hi = RingZ - 0.5f; // an inlet beside the lot: ends below the ring road, clear of the queue
+                Quad(Root, new Vector3(sx * (RingX + 0.45f + 3), 0.006f, (lo + hi) / 2), new Vector2(6, hi - lo), new Color32(0x4F, 0xA8, 0xD9, 255), 0.85f);
+                Quad(Root, new Vector3(sx * (RingX + 0.48f), 0.008f, (lo + hi) / 2), new Vector2(0.06f, hi - lo), new Color32(0xFF, 0xFF, 0xFF, 255));
+                FerryDock = new Vector3(sx * (RingX + 0.95f), 0, 0);
+                Quad(Root, new Vector3(sx * (RingX + 0.55f), 0.012f, 0), new Vector2(0.3f, 0.7f), W.Kerb); // the slip
+                Ferry = Spawn("ferry", Root).transform;
+                Ferry.localPosition = FerryDock;
+                Ferry.localScale = Vector3.one * 0.6f;
+                foreach (var z in new[] { 0.7f, -0.15f })
+                    FerryDeck.Add(Part(Ferry, PrimitiveType.Cube, new Vector3(0, 0.42f, z), new Vector3(0.6f, 0.26f, 0.62f), new Color32(0xFF, 0xF6, 0xE6, 255), 0.4f));
+            }
         }
 
         public Vector3 Cell(int x, int y) =>
@@ -184,7 +270,7 @@ namespace SnackJam.Game
             new Vector3(0, 0.14f + Mathf.Min(step, OnBelt - 1) * 0.3f, -1.05f + Mathf.Min(step, OnBelt - 1) * 0.2f);
 
         /// <summary>Size of a serving on the conveyor: the one to pick up is big, as in the design.</summary>
-        public static float DishScale(int step) => step == 0 ? 2.0f : 1.62f; // render: 2.1 and 1.7 of the bare plate
+        public static float DishScale(int step) => step == 0 ? 2.4f : 1.62f; // the serving to pick up reads first (SJ-35); render had 2.1
 
         /// <summary>Covered cloches at the back of each conveyor: shown while more servings wait than fit on the belt.</summary>
         public readonly List<GameObject> Cloches = new();
@@ -319,7 +405,7 @@ namespace SnackJam.Game
             }
             var pick = StepPos(0);
             Part(s, PrimitiveType.Cube, new Vector3(0, pick.y / 2, pick.z), new Vector3(0.86f, pick.y, 0.42f), wood, 0.3f); // pickup counter
-            Part(s, PrimitiveType.Cylinder, new Vector3(0, pick.y + 0.004f, pick.z), new Vector3(0.7f, 0.004f, 0.7f), new Color32(0xFF, 0xE5, 0x8A, 255), 0.3f, 2f);
+            Part(s, PrimitiveType.Cylinder, new Vector3(0, pick.y + 0.004f, pick.z), new Vector3(0.84f, 0.004f, 0.84f), new Color32(0xFF, 0xE5, 0x8A, 255), 0.3f, 3f);
             Part(s, PrimitiveType.Cylinder, new Vector3(0, pick.y + 0.008f, pick.z), new Vector3(0.6f, 0.006f, 0.6f), new Color32(0xF4, 0xEE, 0xE2, 255), 0.4f);
             Belts.Add(s.gameObject.AddComponent<Belt>()); // no slats: Kick() is a no-op, kept for the game's call
             var cloches = new GameObject("Cloches"); // more servings waiting inside than fit on the shelf
@@ -495,6 +581,7 @@ namespace SnackJam.Game
             for (var i = 0; i < 4; i++)
             {
                 var p = corners[i];
+                if (i >= 2 && level.Ferry is { } fs && (fs == Rules.Facing.E) == (i == 3)) continue; // that corner is water
                 var prop = Spawn(W.Props[i], Root).transform;
                 prop.localPosition = p;
                 if (W.Props[i].StartsWith("umbrella")) prop.localScale = Vector3.one * 0.75f;
@@ -741,10 +828,96 @@ namespace SnackJam.Game
             }
         }
 
+        /// <summary>The current world's dish colours by name. Vehicles and 3D dishes spawned from now on wear them.</summary>
+        public static Dictionary<string, Color32> Hues = HuesOf(new Look());
+        static readonly Dictionary<string, Color32> Art = HuesOf(new Look()); // as COLORS in art/blender/snackjam_assets.py
+
+        public static Dictionary<string, Color32> HuesOf(Look look)
+        {
+            var hex = look.Palette.Split(' ');
+            return new[] { "red", "yellow", "blue", "green", "purple" }.Select((n, i) => (n, c: (Color32)(ColorUtility.TryParseHtmlString("#" + hex[i], out var c) ? c : Color.magenta)))
+                .ToDictionary(x => x.n, x => x.c);
+        }
+
+        /// <summary>
+        /// A 3D dish in this world's colours: every "*_red"-style material (plate, glaze, cheese…) moved from the art's hue
+        /// to the world's, keeping its own lightness and saturation relative to the art colour.
+        /// </summary>
+        static void Recolour(GameObject go)
+        {
+            foreach (var r in go.GetComponentsInChildren<Renderer>())
+            {
+                var ms = r.sharedMaterials;
+                for (var i = 0; i < ms.Length; i++)
+                {
+                    var n = ms[i] == null ? null : Art.Keys.FirstOrDefault(k => ms[i].name.Contains("_" + k));
+                    if (n == null || Hues[n].Equals(Art[n])) continue;
+                    if (!tinted.TryGetValue((ms[i], Hues[n]), out var m))
+                    {
+                        Color.RGBToHSV(ms[i].color, out _, out var s, out var v);
+                        Color.RGBToHSV(Art[n], out _, out var bs, out var bv);
+                        Color.RGBToHSV(Hues[n], out var h, out var ws, out var wv);
+                        m = tinted[(ms[i], Hues[n])] = new Material(ms[i]) { name = ms[i].name + "_world" };
+                        m.color = Color.HSVToRGB(h, Mathf.Clamp01(s * ws / Mathf.Max(bs, 0.01f)), Mathf.Clamp01(v * wv / Mathf.Max(bv, 0.01f)));
+                    }
+                    ms[i] = m;
+                }
+                r.sharedMaterials = ms;
+            }
+        }
+        /// <summary>The current world's dish set ("" = Night's own): Spawn("dish_red") gives dish_beach_red on the beach (art/blender/dishes.py).</summary>
+        public static string DishWorld = "";
+
+        /// <summary>The order-bubble picture of a dish in the current world (art/blender/dishes.py icons).</summary>
+        public static Texture2D DishIcon(Dish d) => Resources.Load<Texture2D>(DishWorld == "" ? $"UI/dish_{d.Name()}" : $"UI/dish_{DishWorld}_{d.Name()}");
+        static Dictionary<string, Vector3> mounts;
+        static readonly Dictionary<(Material, Color32), Material> tinted = new();
+
+        /// <summary>
+        /// "jeep_red_long": one white vehicle per length (snackjam_v2.export_white), its *_white paint tinted to the dish colour
+        /// at the shade the old bake used, and the dish set on its roof plate (Models/mounts.txt). Saves a baked FBX per colour.
+        /// </summary>
+        static GameObject Vehicle(string model, Transform parent)
+        {
+            var p = model.Split('_');
+            if (p.Length < 2 || !Hues.TryGetValue(p[1], out var hue)) throw new System.ArgumentException($"no model {model}");
+            var white = p[0] + (p.Length > 2 ? "_" + p[2] : "");
+            var go = Spawn(white, parent);
+            var lin = ((Color)hue).linear;
+            foreach (var r in go.GetComponentsInChildren<Renderer>())
+            {
+                var ms = r.sharedMaterials;
+                for (var i = 0; i < ms.Length; i++)
+                {
+                    if (ms[i] == null || !ms[i].name.Contains("_white")) continue;
+                    if (!tinted.TryGetValue((ms[i], hue), out var m))
+                    {
+                        m = tinted[(ms[i], hue)] = new Material(ms[i]) { name = ms[i].name.Replace("_white", "_" + p[1]) };
+                        m.color = (lin * ms[i].color.linear.r).gamma; // the bake's rgba(c, k) on white came out as grey k
+                    }
+                    ms[i] = m;
+                }
+                r.sharedMaterials = ms;
+            }
+            mounts ??= Resources.Load<TextAsset>("Models/mounts").text.Split('\n').Where(l => l.Length > 0).Select(l => l.Split(' '))
+                .ToDictionary(f => f[0], f => new Vector3(F(f[1]), F(f[2]), F(f[3])));
+            var at = mounts[white];
+            var dish = new GameObject("Dish").transform;
+            dish.SetParent(go.transform, false);
+            dish.localPosition = new Vector3(0, at.y, -at.x); // Blender (y, z) → Unity (-z, y)
+            dish.localScale = Vector3.one * at.z;
+            Spawn($"dish_{p[1]}", dish);
+            return go;
+            static float F(string s) => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         public static GameObject Spawn(string model, Transform parent)
         {
+            if (DishWorld != "" && model.StartsWith("dish_") && model.IndexOf('_', 5) < 0) model = $"dish_{DishWorld}_{model.Substring(5)}";
             var prefab = Resources.Load<GameObject>($"Models/{model}");
+            if (prefab == null) return Vehicle(model, parent);
             var go = Object.Instantiate(prefab, parent, false);
+            if (model.StartsWith("dish_")) Recolour(go);
             // The importer (Editor/ModelLook) sets glow colours, but Unity drops the emission keyword on FBX
             // sub-asset materials, so switch it on here for anything with a glow colour.
             foreach (var r in go.GetComponentsInChildren<Renderer>())
@@ -787,6 +960,80 @@ namespace SnackJam.Game
     }
 
     /// <summary>Conveyor belt slats: slide toward the pickup plate (and wrap round) while the belt runs.</summary>
+    /// <summary>
+    /// A rope between two tied trucks: verlet points pinned to both roofs, so it sags, swings when they hop or bump,
+    /// goes taut as they pull apart and snaps once they pull too far.
+    /// </summary>
+    public sealed class Rope : MonoBehaviour
+    {
+        public const int Points = 12;
+        Transform a, b, bow;
+        Vector3 offA, offB;
+        Transform[] segs;
+        readonly Vector3[] p = new Vector3[Points], q = new Vector3[Points];
+        float seg, width;
+
+        public void Tie(Transform a, Vector3 offA, Transform b, Vector3 offB, Transform[] segs, Transform bow, float width)
+        {
+            (this.a, this.offA, this.b, this.offB, this.segs, this.bow, this.width) = (a, offA, b, offB, segs, bow, width);
+            var (u, v) = (a.TransformPoint(offA), b.TransformPoint(offB));
+            seg = (v - u).magnitude * 1.12f / (Points - 1); // a little slack so it hangs
+            for (var i = 0; i < Points; i++) p[i] = q[i] = Vector3.Lerp(u, v, i / (Points - 1f));
+            for (var i = 0; i < 40; i++) Step(u, v, 1 / 60f); // settle into its sag before the first frame
+            Draw();
+        }
+
+        /// <summary>The truck is leaving: every rope tied to it goes.</summary>
+        public static void Cut(Transform truck)
+        {
+            foreach (var r in FindObjectsByType<Rope>(FindObjectsSortMode.None))
+                if (r.a == truck || r.b == truck) Destroy(r.gameObject);
+        }
+
+        void LateUpdate()
+        {
+            if (a == null || b == null) { Destroy(gameObject); return; }
+            var (u, v) = (a.TransformPoint(offA), b.TransformPoint(offB));
+            if ((v - u).magnitude > seg * (Points - 1) * 2.5f) { Destroy(gameObject); return; } // pulled too far: snaps
+            Step(u, v, Mathf.Min(Time.deltaTime, 1 / 30f));
+            Draw();
+        }
+
+        void Step(Vector3 u, Vector3 v, float dt)
+        {
+            for (var i = 1; i < Points - 1; i++)
+            {
+                var vel = (p[i] - q[i]) * 0.97f;
+                q[i] = p[i];
+                p[i] += vel + Vector3.down * (6f * dt * dt);
+            }
+            for (var it = 0; it < 12; it++)
+            {
+                p[0] = u;
+                p[Points - 1] = v;
+                for (var i = 0; i < Points - 1; i++)
+                {
+                    var d = p[i + 1] - p[i];
+                    var fix = d * (1 - seg / Mathf.Max(d.magnitude, 1e-5f)) * 0.5f;
+                    if (i > 0) p[i] += fix;
+                    if (i + 1 < Points - 1) p[i + 1] -= fix;
+                }
+            }
+        }
+
+        void Draw()
+        {
+            var k = transform.lossyScale.x;
+            for (var i = 0; i < segs.Length; i++)
+            {
+                var d = p[i + 1] - p[i];
+                segs[i].SetPositionAndRotation((p[i] + p[i + 1]) / 2, Quaternion.FromToRotation(Vector3.up, d));
+                segs[i].localScale = new Vector3(width, d.magnitude / k / 2 + width * 0.3f, width); // overlap hides the joints
+            }
+            bow.position = p[Points / 2] + Vector3.up * 0.05f;
+        }
+    }
+
     public sealed class Belt : MonoBehaviour
     {
         public readonly List<Transform> Slats = new();

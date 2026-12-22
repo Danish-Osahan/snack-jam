@@ -33,17 +33,18 @@ namespace SnackJam.Game
         readonly VisualElement fill;
         readonly VisualElement[] pips = new VisualElement[Rules.Crowd.MaxMood];
         readonly Label hintBadge, bayBadge, undoBadge, loseUndo, loseFoot;
+        readonly VisualElement loseAd;
         public const int FreeUndos = 3, UndoPrice = 100; // each level: 3 free undos, then coins or an ad
         readonly VisualElement hintTool, bayTool;
         readonly List<VisualElement> bubbles = new();
         readonly List<VisualElement> meters = new();
         readonly List<Label> pins = new();
         readonly List<VisualElement> nexts = new();
-        Label tide;
+        Label tide, ferry;
         readonly List<(Label label, Vector3 at, float born)> floats = new();
         float comboUntil;
 
-        public Action OnUndo, OnHint, OnBay, OnRetry, OnCta, OnDouble;
+        public Action OnUndo, OnHint, OnBay, OnRetry, OnCta, OnDouble, OnContinue;
 
         public GameHud(GameObject host)
         {
@@ -176,6 +177,10 @@ namespace SnackJam.Game
             var lt = Add(lrow, "grow");
             Text(lt, "Take back one move", "cardname big");
             loseTip = Text(lt, "", "cardsub");
+            loseAd = Add(loseCard, "row adbtn grey"); // the continue: an ad takes back the last few moves
+            Icon(loseAd, "ad", "adicon");
+            Text(loseAd, $"Watch an ad · take back {SnackJamGame.ContinueMoves} moves", "adtext");
+            loseAd.OnTap(_ => OnContinue?.Invoke());
             loseUndo = Text(loseCard, "Undo · free", "bigbtn");
             loseUndo.OnTap(_ => OnCta?.Invoke());
             loseFoot = Text(loseCard, "", "losefoot");
@@ -361,7 +366,7 @@ namespace SnackJam.Game
             chainMult.style.display = cm > 1 ? DisplayStyle.Flex : DisplayStyle.None;
             Badge(hintBadge, Wallet.Owned(Wallet.Item.Hint));
             Badge(bayBadge, Wallet.Owned(Wallet.Item.Tray));
-            Badge(undoBadge, g.UndosLeft);
+            Badge(undoBadge, g.UndosLeft + g.UndoCredit);
             bayTool.EnableInClassList("off", !c.ExtraBayAvailable); // once per level
 
             // Order bubbles: one above every head, pointing down at it; the front customer's is bigger with NEXT.
@@ -380,10 +385,11 @@ namespace SnackJam.Game
                 b.EnableInClassList("gold", p.Vip);
                 b.Q(className: "tag").style.display = i == 0 ? DisplayStyle.Flex : DisplayStyle.None;
                 b.Q(className: "mult").style.display = p.Vip ? DisplayStyle.Flex : DisplayStyle.None;
-                b.Q(className: "dish").style.backgroundImage = Resources.Load<Texture2D>($"UI/dish_{p.Order.Name()}");
+                b.Q(className: "dish").style.backgroundImage = BoardView.DishIcon(p.Order);
                 var head = ToPanel(cam, p.Root.position + Vector3.up * (p.Body.lossyScale.x * 1.2f));
                 var bob = Mathf.Sin(Time.time * 3.5f + i) * 1.5f;
-                b.style.left = head.x;
+                var shake = i == 0 && Time.time < shakeUntil ? Mathf.Sin(Time.time * 60) * 5 : 0; // skipped: the NEXT bubble shakes
+                b.style.left = head.x + shake;
                 b.style.top = head.y + bob;
             }
 
@@ -397,6 +403,16 @@ namespace SnackJam.Game
                 var at = ToPanel(cam, new Vector3(0, 0, -board.RingZ));
                 tide.style.left = at.x;
                 tide.style.top = at.y;
+            }
+            // Harbour: how many trucks are aboard, or how many must leave by road before the ferry is back.
+            ferry ??= Pin("tide bold");
+            ferry.style.display = board.Ferry != null && c.Phase == Phase.Playing ? DisplayStyle.Flex : DisplayStyle.None;
+            if (board.Ferry != null)
+            {
+                ferry.text = c.FerryBackIn > 0 ? $"Ferry back in {c.FerryBackIn}" : $"Ferry {c.FerryLoad}/{ParkingGrid.FerryHolds}";
+                var at = ToPanel(cam, board.Root.TransformPoint(board.FerryDock + new Vector3(0, 0, -1.2f)));
+                ferry.style.left = at.x;
+                ferry.style.top = at.y;
             }
             var used = 0;
             foreach (var t in c.Trucks)
@@ -532,7 +548,7 @@ namespace SnackJam.Game
                 var t = parked[i];
                 var m = meters[i];
                 while (m.childCount < t.Capacity) Add(m, "slot");
-                var dish = Resources.Load<Texture2D>($"UI/dish_{t.Color.Name()}");
+                var dish = BoardView.DishIcon(t.Color);
                 for (var slot = 0; slot < m.childCount; slot++)
                 {
                     var s = m[slot];
@@ -641,10 +657,15 @@ namespace SnackJam.Game
                         clogged |= t.BayIndex != null && t.Filled >= t.Capacity;
                     }
                     var trays = c.Level.Bays + (c.ExtraBayAvailable ? 0 : 1);
+                    var ad = g.CanContinue && Ads.RewardedReady;
+                    loseAd.style.display = ad ? DisplayStyle.Flex : DisplayStyle.None;
+                    loseView.EnableInClassList("withad", ad); // the card grows by the ad row; the buttons below move down
                     loseUndo.text = g.UndosLeft > 0 ? "Undo · free" : $"Undo · {UndoPrice} coins";
                     loseFoot.text = g.UndosLeft > 0 ? $"{g.UndosLeft} free undos left this level" : "Or watch an ad for one";
                     loseSub.text = clogged ? $"All {trays} trays are full and no truck can move." : "No truck can reach a tray.";
-                    loseTip.text = clogged ? "Then serve the front of the line first" : "Then clear a lane before you park more";
+                    loseTip.text = !clogged ? "Then clear a lane before you park more"
+                        : c.Level.Window > 0 ? "Then serve the front of the line first" // only the window makes line order matter
+                        : "Then park trucks whose dish is ready to take";
                 }
             }
             if (!over) dishRow.Clear();
@@ -683,6 +704,10 @@ namespace SnackJam.Game
             moodAt = Time.time;
             moodLost = lost;
         }
+
+        float shakeUntil;
+        /// <summary>Someone behind the front customer was served: the NEXT bubble shakes for a moment.</summary>
+        public void ShakeNext() => shakeUntil = Time.time + 0.5f;
 
         public void Float(Vector3 world, string text, string cls = null)
         {
@@ -743,7 +768,7 @@ namespace SnackJam.Game
                     coins.RemoveAt(i);
                     pendingTips -= value;
                     coinPopAt = Time.time;
-                    Feel.Play("coin", 1 + (coins.Count % 4) * 0.06f, 0.5f);
+                    Feel.Play("coin", Feel.Pentatonic(coins.Count % 4), 0.7f);
                     continue;
                 }
                 e.style.display = DisplayStyle.Flex;
@@ -841,6 +866,7 @@ namespace SnackJam.Game
         public static void OnTap(this VisualElement e, EventCallback<ClickEvent> tap)
         {
             e.AddToClassList("btn");
+            e.RegisterCallback<ClickEvent>(_ => Feel.Play("click")); // every button clicks
             e.RegisterCallback(tap);
         }
 
