@@ -22,7 +22,10 @@ namespace SnackJam.Game
         public bool Busy => running > 0;
         public int TotalTips => Wallet.Coins;
         public int CrateProgress => PlayerPrefs.GetInt(WinsKey) % 3;
-        public bool HasNextLevel => LevelId < Levels.Count;
+        public bool HasNextLevel => !IsDaily && LevelId < Levels.Count;
+        /// <summary>Playing the puzzle of the day (SJ-10): no progress, its own reward and streak.</summary>
+        public bool IsDaily { get; private set; }
+        LevelDef daily;
         public GameHud Hud => hud;
         const string WinsKey = "snackjam.wins";
         GameHud hud;
@@ -61,10 +64,11 @@ namespace SnackJam.Game
                 OnUndo = Undo,
                 OnHint = Hint,
                 OnBay = ExtraTray,
-                OnRetry = () => Load(LevelId),
+                OnRetry = () => { if (IsDaily) PlayDaily(daily); else Load(LevelId); },
                 OnCta = () =>
                 {
                     if (Controller.Phase == Phase.Lost) Undo();
+                    else if (IsDaily) Ads.AfterWin(Best, () => { Load(Best); hud.Menus.ShowHome(); }); // back to the journey
                     else if (hud.Menus.EndsChapter(LevelId)) hud.Menus.ShowChapter(LevelId); // a new world: celebrate before moving on
                     else Ads.AfterWin(LevelId, () => Load(HasNextLevel ? LevelId + 1 : LevelId));
                 },
@@ -209,17 +213,29 @@ namespace SnackJam.Game
 
         public void Load(int id)
         {
+            PlayerPrefs.SetInt(LevelKey, id);
+            Begin(id, Levels.Load(id), false);
+        }
+
+        /// <summary>Start today's puzzle; the save's level stays where it was.</summary>
+        public void PlayDaily(LevelDef level)
+        {
+            daily = level;
+            Begin(level.Id, level, true);
+        }
+
+        void Begin(int id, LevelDef level, bool isDaily)
+        {
             StopAllCoroutines();
             running = 0;
             LevelId = id;
-            PlayerPrefs.SetInt(LevelKey, id);
+            IsDaily = isDaily;
             rush = 0;
             Chain = BestChain = ChainBonus = 0;
             GoldNew = null;
             waitForgiven = crateStepped = false;
             worn = Trails.Worn;
             hud.Menus.Hide();
-            var level = Levels.Load(id);
             Targets = Trails.Targets(id, level.Trucks.Count);
             Controller = GameController.FromLevel(level);
             crowdStart = Rules.Crowd.Start(level.Trucks.Select(t => t.Color), level.Id);
@@ -559,18 +575,26 @@ namespace SnackJam.Game
                 tipsBanked = true;
                 Wallet.Earn(Rewards.WinCoins(Crowd.Tips + ChainBonus));
                 MedalsBefore = Medals(Trails.Best(LevelId));
-                Trails.SetBest(LevelId, BestChain);
+                if (!IsDaily) Trails.SetBest(LevelId, BestChain);
                 Analytics.Coins(true, Crowd.Tips, "win", $"level_{LevelId:000}");
                 Analytics.LevelWin(LevelId, Crowd.Tips);
                 PlayerPrefs.SetInt(WinsKey, PlayerPrefs.GetInt(WinsKey) + 1);
                 if (CrateProgress == 0) Rewards.AddCrate();
                 if (HasNextLevel) PlayerPrefs.SetInt(BestKey, Mathf.Max(Best, LevelId + 1));
+                if (IsDaily)
+                {
+                    var (paid, milestone) = Daily.Win(System.DateTime.Today);
+                    if (paid > 0) hud.Combo(milestone != null ? $"{Daily.Streak(System.DateTime.Today)}-day streak! Bonus prize" : $"{Daily.Streak(System.DateTime.Today)}-day streak! +{paid}");
+                }
+                else if (Daily.LevelWon() is Wallet.Item got) hud.Combo(got == Wallet.Item.Hint ? "3 wins in a row: free Hint!" : "5 wins in a row: free Extra bay!");
+                if (Stats.PayFestival() is { } fp) hud.Combo(fp.prize.Kind == Rewards.Kind.Coins ? $"Festival {fp.at} orders: +{fp.prize.Amount}" : $"Festival {fp.at} orders: mystery crate!");
                 PlayerPrefs.Save(); // a win's coins, crate step and unlocked level must survive the app being killed
                 if (Best > Menus.TutorialLevels) Ads.Start();
                 crowd.Cheer();
                 Feel.Play("win");
                 Feel.Haptic(Feel.Buzz.Success);
             }
+            if (Controller.Phase == Phase.Lost && !IsDaily) Daily.LevelLost();
             if (Controller.Phase == Phase.Lost) { Feel.Play("lose"); Feel.Haptic(Feel.Buzz.Error); Analytics.LevelFail(LevelId, Controller.Trucks.Count(t => !t.Departed)); }
         }
 

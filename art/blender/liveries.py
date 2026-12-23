@@ -49,14 +49,14 @@ def neon(t, cells=1):
     cyan = mat("NeonCyan", 0x5CF2FF, emit=9.0)
     pink = mat("NeonPink", 0xFF4FB8, emit=9.0)
     for sx in (-1, 1):
-        box("TubeRoof", (0.05, KL + 0.04, 0.05), (sx * (W / 2 + 0.03), KY, 0.87), cyan, t, bevel=0.02)
-        box("TubeAwning", (0.05, KL + 0.1, 0.05), (sx * 0.6, KY, 0.72), cyan, t, bevel=0.02)  # the awning edge: reads from the level camera
-        box("TubeBand", (0.04, KL - 0.02, 0.04), (sx * (W / 2 + 0.02), KY, 0.45), pink, t, bevel=0.015)
-        box("TubeCab", (0.04, 0.3, 0.04), (sx * (W / 2 + 0.015), FRONT + 0.17, 0.67), cyan, t, bevel=0.015)
+        box("TubeRoof", (0.08, KL + 0.06, 0.08), (sx * (W / 2 + 0.045), KY, 0.88), cyan, t, bevel=0.035)  # SJ-13: thick enough to read at game size
+        box("TubeAwning", (0.075, KL + 0.12, 0.075), (sx * 0.6, KY, 0.72), cyan, t, bevel=0.03)  # the awning edge: reads from the level camera
+        box("TubeBand", (0.065, KL, 0.065), (sx * (W / 2 + 0.035), KY, 0.45), pink, t, bevel=0.028)
+        box("TubeCab", (0.06, 0.32, 0.06), (sx * (W / 2 + 0.03), FRONT + 0.17, 0.67), cyan, t, bevel=0.025)
         for z in (0.53, 0.71):  # glowing frame round the serving hatch
-            box("HatchTube", (0.03, min(0.44, KL * 0.6), 0.03), (sx * (W / 2 + 0.01), KY, z), pink, t, bevel=0.01)
+            box("HatchTube", (0.045, min(0.46, KL * 0.6), 0.045), (sx * (W / 2 + 0.022), KY, z), pink, t, bevel=0.018)
     py = max(KY, KF + 0.03 + 0.17 + (0.2 if cells == 1 else 0.28))  # the dish plate, as truck4 places it
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.25 if cells == 1 else 0.33, minor_radius=0.022, location=(0, py, 0.9))
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.25 if cells == 1 else 0.33, minor_radius=0.034, location=(0, py, 0.9))
     A.finish(bpy.context.active_object, "Halo", cyan, t, 0.0, 2)
     box("Underglow", (W - 0.2, BACK - FRONT - 0.2, 0.01), (0, 0, 0.04), mat("Glow", 0xFF4FB8, emit=4.0), t, bevel=0.0)
 

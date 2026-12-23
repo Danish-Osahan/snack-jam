@@ -168,7 +168,7 @@ namespace SnackJam.Game
         /// <summary>A win's coins: +10% once the whole set is owned.</summary>
         public static int WinCoins(int tips) => Styles.All(d => Owns(d.id)) ? tips + tips / 10 : tips;
 
-        static void Grant(Prize p, string from)
+        public static void Grant(Prize p, string from)
         {
             switch (p.Kind)
             {

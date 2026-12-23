@@ -4,7 +4,7 @@ One ticket per line: `SJ-n · title · notes`. Move the line between columns; ne
 Anything agreed or raised in chat gets a ticket here before the topic changes. Newest done on top.
 Long history stays in `docs/PROGRESS.md`; this file is the work list.
 
-**Next number:** SJ-40
+**Next number:** SJ-43
 
 ## In progress
 
@@ -16,16 +16,11 @@ Long history stays in `docs/PROGRESS.md`; this file is the work list.
 - SJ-4 · **Device check: world palettes** · dusty Canyon and amber Harvest trucks sit close to their warm ground; check on a phone in daylight.
 
 ### Levels
-- SJ-7 · Lesson levels 141 (ferry) and 181 (tractor): make the lesson twist matter.
-- SJ-8 · Hand-made level 4 shares level 2's layout.
 - SJ-9 · End of content after level 2060.
 
 ### Game systems
-- SJ-10 · Daily puzzle and win streak (no streak protection for sale).
 - SJ-11 · Hard-level badge and bigger payout.
 - SJ-12 · World variants on later laps.
-- SJ-13 · Thicker neon (Night).
-- SJ-14 · Festival tab check.
 - SJ-15 · Notifications (no guilt).
 - SJ-16 · Cloud save: iCloud key-value + Play Games Saved Games, no own backend.
 - SJ-17 · Settings rows: Language, Restore purchases.
@@ -39,7 +34,7 @@ Long history stays in `docs/PROGRESS.md`; this file is the work list.
 - SJ-23 · Trails and decals show after buying.
 - SJ-24 · Real-money purchase on device (sandbox account) · when IAP returns.
 - SJ-25 · Rewarded ads with real AdMob IDs.
-- SJ-26 · Full simulator retest of tester bug round 2 (X buttons, trail on lot exit, tied pair, Home header, Day 7).
+- SJ-26 · Full simulator retest of tester bug round 2 (X buttons, trail on lot exit, tied pair, Home header, Day 7). **2026-12-22 sim:** X on Daily/level/trail sheets ✓, Home header ✓, Day 7 tile ✓. Left: worn trail on lot exit, tied pair (needs a played level; owner was playing).
 
 ### Ship blockers
 - SJ-27 · Android build and test.
@@ -49,6 +44,14 @@ Long history stays in `docs/PROGRESS.md`; this file is the work list.
 - SJ-31 · Playtest with 10 people (`docs/playtest/`, script needs Rules v2 refresh).
 
 ## Done
+- SJ-42 · Shop/Garage/Festival background · white cards were hard to see on pale paper/grey; now mid lavender #D8C8F0. Canvas TabShop/TabGarage/TabFestival updated; bg_warm.png deleted (−24 KB).
+- SJ-41 · Modal backdrop too bright · sheets over bright worlds (Blossom) washed out; veil darkened 0.62 → 0.8.
+- SJ-14 · Festival tab check · track stops 25/50/75/100 showed prizes but paid nothing: now +50, +100, crate, +300 coins once a week (on win and tab open); banner no longer promises 'most served wins' (no accounts yet).
+- SJ-13 · Thicker neon · Neon Night tubes ~1.6× thicker, halo ring thicker; kits and art_style_neon re-rendered (+0 KB).
+- SJ-7 · Lesson levels must have twists that matter · lesson exemption from TwistMatters removed; 141 (ferry, easy 0.47) and 181 (tractor, easy 0.41) regenerated.
+- SJ-8 · Level 4 own layout · two sideways trucks leaving by opposite edges (level 2 has two upright ones); same lesson.
+- SJ-40 · Level sheet truck art per world · dishless truck render (art_truck_red/blue_plain) with the world's dish icon on the roof plate; the 6 old dish-topped truck PNGs were unused and removed (−720 KB source).
+- SJ-10 · Daily puzzle and win streak (canvas 73). Puzzle of the day built on the phone from the date on a worker thread (0.3–1.5 s, medium band, only finished worlds' twists), +60 coins once a day, replay allowed; day streak 3 +100 / 7 crate / 14 +300 / 30 two crates, miss resets, best kept; win streak 3 → Hint, 5 → Extra bay, loss resets, shown on level sheet. Never sold.
 
 - SJ-39 · World trails polish (2026-12-22) · bubbles sky-blue/aqua and rising (no longer like fluff), petals deep rose and bigger, dust half size and sandy. Checked on simulator.
 - SJ-3 · World trails (2026-12-22) · 7 trails (Seashells, Snowflakes, Dandelion Fluff, Desert Dust, Petals, Bubbles, Autumn Leaves; canvas 72): earned by finishing each world's first chapter (old saves get theirs on launch), never sold, looks only, gold rule unchanged. Chapter screen says "New trail earned". Shop "World trails" section; small 320×180 previews (~1 MB GPU each). Data +16 KB. EditMode 224/224 (new earn test), PlayMode 23/23, checked on simulator.

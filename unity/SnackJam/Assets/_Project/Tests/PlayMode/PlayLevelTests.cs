@@ -223,6 +223,21 @@ namespace SnackJam.Tests
             game.Hud.Menus.ShowDaily();
             yield return new WaitForSeconds(0.3f);
             yield return Capture(game, "menu_daily");
+            // Puzzle of the day (SJ-10): built on a worker thread, then played without touching the save's level.
+            var worldDone = new System.Func<World, bool>(w => true);
+            for (var t = 0; t < 100 && Daily.Ready(System.DateTime.Today, worldDone) == null; t++) yield return new WaitForSeconds(0.1f);
+            var puzzle = Daily.Ready(System.DateTime.Today, worldDone);
+            Assert.IsNotNull(puzzle, "today's puzzle builds within 10 s");
+            var resumeId = game.LevelId;
+            var saveBest = game.Best;
+            game.PlayDaily(puzzle);
+            yield return new WaitForSeconds(0.6f);
+            Assert.IsTrue(game.IsDaily);
+            Assert.IsFalse(game.HasNextLevel);
+            Assert.AreEqual(saveBest, game.Best, "the daily never moves the journey");
+            yield return Capture(game, "daily_board");
+            game.Load(resumeId);
+            yield return new WaitForSeconds(0.3f);
             PlayerPrefs.DeleteKey(Rewards.StyleKey("retro"));
             PlayerPrefs.SetInt(Rewards.ProgressKey("retro"), 2);
             PlayerPrefs.SetInt(Rewards.OpenedKey, Enumerable.Range(0, 1000).First(n => Rewards.Draw(n).Style == "retro"));

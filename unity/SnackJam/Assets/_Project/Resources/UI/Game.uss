@@ -121,12 +121,13 @@
 .coin.mid { width: 18px; height: 18px; margin-right: 5px; }
 .coin.big { width: 24px; height: 24px; border-radius: 12px; margin-right: 6px; }
 .bigbtn { height: 72px; border-radius: 24px; background-color: #E8532A; color: #FFFFFF; font-size: 28px; -unity-text-align: middle-center; border-bottom-width: 6px; border-color: #B33A18; }
-.veil { background-color: rgba(42, 30, 61, 0.62); }
+.veil { background-color: rgba(28, 18, 46, 0.8); } /* SJ-41: dark enough that bright worlds stay behind the sheet */
 .dark .h1, .dark .worldname { color: #FFF3DF; }
 .dark .h1sub, .dark .segtext, .dark .raillabel, .dark .nodeband { color: #C9C3EE; }
 
 /* Shell */
 .shell { background-color: #F3F1F7; }
+.shell.store { background-color: #D8C8F0; }
 .page { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
 .header { position: absolute; left: 16px; right: 16px; top: 54px; }
 .avatar { background-color: #FFC93C; }
@@ -387,6 +388,7 @@
 .twist { margin-top: 16px; padding: 14px; border-radius: 20px; background-color: #E9F2FD; }
 .twistart { width: 82px; height: 70px; margin-right: 14px; flex-shrink: 0; align-items: center; justify-content: center; }
 .twisttruck { position: absolute; left: 0; top: 0; width: 82px; height: 70px; background-size: contain; -unity-background-image-tint-color: #DCE3EE; }
+.twistdish { position: absolute; left: 37px; top: 6px; width: 23px; height: 23px; background-size: contain; -unity-background-image-tint-color: #DCE3EE; }
 .twistshackle { position: absolute; left: 47px; top: 6px; width: 22px; height: 24px; border-width: 5px; border-bottom-width: 0; border-color: #C9CED8; border-top-left-radius: 11px; border-top-right-radius: 11px; }
 .twistlock { position: absolute; left: 40px; top: 24px; width: 36px; height: 30px; border-radius: 7px; background-color: #FFC93C; border-width: 2px; border-color: #2A1E3D; align-items: center; justify-content: center; }
 .twisthole { width: 7px; height: 12px; border-radius: 3px; background-color: #2A1E3D; }
@@ -489,6 +491,15 @@
 .dailyview { justify-content: flex-end; }
 .dailysheet { min-height: 630px; background-color: #FFF8EE; padding: 22px 18px 34px 18px; }
 .dailytitle { font-size: 32px; }
+.puzzlecard { margin-top: 12px; padding: 14px 14px 14px 16px; border-radius: 20px; background-color: #5B3FD9; border-bottom-width: 4px; border-color: #3E2A9E; align-items: center; }
+.puzzlekick { color: #FFC93C; }
+.puzzletitle { -unity-font: resource("Fonts/Fredoka-Bold"); font-size: 22px; color: #FFFFFF; margin-top: 2px; }
+.puzzlesub { font-size: 12px; color: rgba(255, 255, 255, 0.85); -unity-font-style: bold; margin-top: 2px; white-space: normal; }
+.puzzlebtn { width: 128px; height: 50px; margin-left: 10px; font-size: 16px; }
+.puzzlebtn.off { opacity: 0.6; }
+.winstreak { margin-top: 10px; padding: 10px 14px; border-radius: 16px; background-color: #FFF3D6; border-width: 2px; border-color: #FFC93C; }
+.winstreaktitle { -unity-font: resource("Fonts/Fredoka-Bold"); font-size: 17px; color: #2A1E3D; }
+.winstreaksub { font-size: 12px; color: #6B6380; -unity-font-style: bold; }
 .dailysub { font-size: 14px; color: #6B6380; margin-top: 2px; }
 .dailygrid { flex-wrap: wrap; margin: 14px -5px 0 -5px; }
 .dtile { width: 77px; height: 106px; margin: 5px; border-radius: 20px; background-color: #FFFFFF; align-items: center; justify-content: space-between; padding: 10px 2px 9px 2px; border-bottom-width: 3px; border-color: rgba(42, 30, 61, 0.07); }
@@ -604,3 +615,5 @@
 .tacts > .sbtn { flex-grow: 1; flex-basis: 0; width: auto; height: 50px; margin: 0 5px; font-size: 15px; border-radius: 16px; }
 
 .settag { align-self: flex-start; margin-top: 2px; padding: 1px 6px; border-radius: 6px; background-color: #EDE5FF; color: #6A3FD8; font-size: 12px; -unity-font-style: bold; }
+
+.festpaid { margin-top: 26px; font-size: 14px; color: #2E9E55; -unity-font-style: bold; -unity-text-align: middle-center; }

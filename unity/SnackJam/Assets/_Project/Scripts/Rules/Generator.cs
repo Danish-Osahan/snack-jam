@@ -86,26 +86,69 @@ namespace SnackJam.Rules
                 Piles = 5,
                 Long = 0.25,
             };
-            void Add(World w)
-            {
-                switch (w)
-                {
-                    case World.Beach: s.Tide = r.Next(3, 5); break;
-                    case World.Snow: s.Frozen = 2 + tier / 3 + (band == "hard" ? 1 : 0); break;
-                    case World.Park: s.Gates = 1 + r.Next(0, 2); s.Hidden = 2 + tier / 3; break;
-                    case World.Canyon: s.Locks = Math.Min(3, 1 + tier / 2 + (band == "hard" ? 1 : 0)); break;
-                    case World.Blossom: s.Ties = Math.Min(3, 1 + tier / 2 + (band == "hard" ? 1 : 0)); break;
-                    case World.Harbour: s.Ferry = true; break;
-                    case World.Harvest: s.Tractors = Math.Min(2, 1 + tier / 3 + (band == "hard" ? 1 : 0)); break;
-                    default: s.Blockers = 2; break;
-                }
-            }
+            void Add(World w) => AddTwist(s, w, tier, band, r);
             Add(s.World);
             // Mix in a second world's mechanic: never on easy (the breather), half the time on medium, hard always from the second lap.
             var learning = FirstOf(s.World) is var f and > 0 && id < f + 20; // a new twist alone while it is new
             if (!learning && band != "easy" && ((band == "hard" && lap >= 1) || r.NextDouble() < 0.5)) Add(Cycle[(chapter + 1 + r.Next(0, 3)) % 4]);
             return s;
         }
+
+        /// <summary>Puts world w's mechanic on spec s, sized by tier and band (Night: two blockers).</summary>
+        public static void AddTwist(Spec s, World w, int tier, string band, Random r)
+        {
+            switch (w)
+            {
+                case World.Beach: s.Tide = r.Next(3, 5); break;
+                case World.Snow: s.Frozen = 2 + tier / 3 + (band == "hard" ? 1 : 0); break;
+                case World.Park: s.Gates = 1 + r.Next(0, 2); s.Hidden = 2 + tier / 3; break;
+                case World.Canyon: s.Locks = Math.Min(3, 1 + tier / 2 + (band == "hard" ? 1 : 0)); break;
+                case World.Blossom: s.Ties = Math.Min(3, 1 + tier / 2 + (band == "hard" ? 1 : 0)); break;
+                case World.Harbour: s.Ferry = true; break;
+                case World.Harvest: s.Tractors = Math.Min(2, 1 + tier / 3 + (band == "hard" ? 1 : 0)); break;
+                default: s.Blockers = 2; break;
+            }
+        }
+
+        /// <summary>
+        /// The puzzle of the day (SJ-10): built from the date, so every player gets the same one. Its twist is the day's world
+        /// (worlds take turns) when the player has finished that world, else Night's blockers. Medium, a mid-size lot, and a
+        /// small search budget so a phone builds it in a moment; always solvable (Generate keeps only levels random play wins).
+        /// </summary>
+        public static LevelDef DailyLevel(DateTime date, Func<World, bool> done)
+        {
+            var day = (int)(date.Date - new DateTime(2026, 1, 1)).TotalDays;
+            var w = (World)(((day % 8) + 8) % 8);
+            if (!done(w)) w = World.Night;
+            var s = new Spec { Band = "medium", World = w, W = 7, H = 9, Trucks = 18, Colors = 5, Bays = 4, Piles = 5, Long = 0.25 };
+            AddTwist(s, w, 2, "medium", new Random(day));
+            // A lean search, not Generate: a phone builds it on a worker thread, so a few candidates with 40 random plays each.
+            // First solvable one in the medium band wins, else the closest; too hard throughout and the lot shrinks.
+            // ponytail: no TwistMatters check here (it doubles the cost); the twist is always on the board anyway.
+            var (lo, hi) = Bands["medium"];
+            for (;;)
+            {
+                (LevelDef level, double gap)? best = null;
+                for (var a = 0; a < 16; a++)
+                {
+                    var seed = (DailyBase + day) * 100 + a + s.Trucks * 7;
+                    var level = Build(DailyBase + day, s, seed);
+                    if (level == null) continue;
+                    var rate = RandomWinRate(level, 40, seed);
+                    if (rate == 0) continue;
+                    if (rate >= lo - 0.05 && rate <= hi + 0.05) rate = RandomWinRate(level, 160, seed + 1); // near the band: measure properly
+                    var gap = rate < lo ? lo - rate : rate > hi ? rate - hi : 0;
+                    if (gap == 0) { level.World = w; return level; }
+                    if (best == null || gap < best.Value.gap) best = (level, gap);
+                }
+                if (best != null && (best.Value.gap <= 0.05 || s.Trucks <= 10)) { best.Value.level.World = w; return best.Value.level; } // else too far off: smaller lot
+                if (s.Trucks <= 8) throw new InvalidOperationException($"daily {date:d}: no solvable candidate");
+                s.Trucks -= 2;
+            }
+        }
+
+        /// <summary>Daily puzzles use ids from here up, clear of the bundled levels.</summary>
+        public const int DailyBase = 900_000;
 
         /// <summary>Share of games a player tapping random legal trucks wins, without boosters. 0 = not proven solvable.</summary>
         public static double RandomWinRate(LevelDef level, int runs, int seed)
@@ -128,7 +171,8 @@ namespace SnackJam.Rules
 
         /// <summary>
         /// A twist that changes nothing is a dud: with the padlocks, ribbons, ferry and tractors taken away, random play must win
-        /// clearly more often (by 0.06), so the twist is something the player has to plan for. A world's lesson level is exempt.
+        /// clearly more often (by 0.06), so the twist is something the player has to plan for. Lesson levels too (SJ-7): a lesson
+        /// whose twist changes nothing teaches nothing.
         /// </summary>
         public static bool TwistMatters(LevelDef level, double rate, int runs, int seed)
         {
@@ -163,11 +207,11 @@ namespace SnackJam.Rules
                 if (runs > 150 && rate >= lo - 0.05 && rate <= hi + 0.05) rate = RandomWinRate(level, runs, seed);
                 if (rate >= lo && rate <= hi)
                 {
-                    if (spec.Twisty && id != FirstOf(spec.World) && !TwistMatters(level, rate, runs, seed)) continue;
+                    if (spec.Twisty && !TwistMatters(level, rate, runs, seed)) continue;
                     return (level, rate, true);
                 }
                 if ((best == null || Math.Abs(rate - mid) < Math.Abs(best.Value.rate - mid))
-                    && (!spec.Twisty || id == FirstOf(spec.World) || TwistMatters(level, rate, runs, seed))) best = (level, rate); // fallback keeps a real twist too
+                    && (!spec.Twisty || TwistMatters(level, rate, runs, seed))) best = (level, rate); // fallback keeps a real twist too
             }
             // Too hard (or nothing solvable): ease off and try again; the floor keeps late lots from shrinking to nothing.
             var tooHard = best == null || best.Value.rate < lo;

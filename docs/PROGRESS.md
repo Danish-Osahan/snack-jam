@@ -113,3 +113,7 @@ The work list lives in **`docs/BOARD.md`** (tickets SJ-n: To do / In progress / 
 - Domain (privacy policy / support URL), real AdMob IDs, store listings, playtest with 10 people.
 
 - **2026-12-22 (later)**: SJ-38 teach 'serve NEXT first' (level-3 tip, skip popup + NEXT shake, honest lose tip); commit `119b8e6` pushed to personal origin; SJ-5 already true; SJ-37 world dishes on Home and Festival; SJ-3 seven world trails earned by finishing each world (shop section, chapter-screen line). See docs/BOARD.md.
+- **2026-12-22 (eve)**: SJ-10 daily puzzle + day streak + win streak built (Daily.cs, Generator.DailyLevel/AddTwist); EditMode 228/228, PlayMode 23/23. Size impact: code only, ~0 KB.
+- **2026-12-22 (night)**: SJ-40 per-world dish on level-sheet truck, SJ-8 level 4 layout, SJ-7 lesson twists matter (141/181 regenerated), SJ-13 thicker neon, SJ-14 Festival stops pay. EditMode 229/229, PlayMode 23/23, web 189/189. Size: −720 KB unused truck PNGs, +200 KB two plain truck PNGs.
+- **2026-12-22 (sim)**: simulator check found and fixed: puzzle keys collided with treats (claiming a treat marked the puzzle solved); pause/win showed 'LEVEL 900355' for dailies; Festival payout didn't refresh coins (now refreshes + 'Prize collected' line). Verified on sim: daily card + board, Blossom dish on level sheet, Festival paid +150, neon tubes.
+- **2026-12-22 (late)**: SJ-41 darker sheet veil (0.8), SJ-42 lavender store bg kept; canvas Shop/Garage/Festival updated; bg_warm.png deleted (−24 KB).

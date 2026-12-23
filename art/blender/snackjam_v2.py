@@ -919,7 +919,7 @@ def side_plates(root, mat, y, z, x, w=0.24, h=0.2, t=0.05):
         box("DecalPlate", (t, w, h), (sx * x, y, z), mat, root, bevel=0.02, seg=3)
 
 
-def truck4(color, cells=1, name=None):
+def truck4(color, cells=1, name=None, with_dish=True):
     """Food truck v4: one clean, chunky toy food truck for every dish; its colour and the dish on its roof tell them
     apart. Sized to fill its parking bay so a full lot reads as a packed puzzle. Cab with windshield and headlights
     at the front, a cream kitchen box with a serving hatch and striped awning behind, the dish on a roof plate, a
@@ -982,6 +982,8 @@ def truck4(color, cells=1, name=None):
     s = 1.45 if cells == 1 else 2.0 if cells == 2 else 2.3
     if color == "white":  # tint export: Unity paints the body and puts the dish here
         MOUNT[0] = (py, 0.89, s)
+        return root
+    if not with_dish:  # level-sheet art: Unity puts the world's dish icon on the plate
         return root
     d = dish(color)
     d.parent = root
@@ -1511,6 +1513,15 @@ def ui_art():
         half = 0.5 * (cells - 1)  # the truck runs back (+Y) from its front cell
         aim((-half * math.sin(yaw), half * math.cos(yaw), 0.5), 62, 1.85 + 0.85 * (cells - 1))
         A.render(os.path.join(UNITY_UI, f"art_truck_{c}{'_long' if cells > 1 else ''}.png"), 360 + 150 * (cells - 1), 320)
+    for c in ("red", "blue"):  # level sheet (SJ-40): no dish, the world's dish icon goes on the plate
+        A.clear()
+        A.stage()
+        bpy.context.scene.render.film_transparent = True
+        truck4(c, 1, with_dish=False).rotation_euler = (0, 0, yaw)
+        aim((0, 0, 0.5), 62, 1.85)
+        A.render(os.path.join(UNITY_UI, f"art_truck_{c}_plain.png"), 360, 320)
+    if os.environ.get("PLAIN_ONLY"):
+        return
     for c in ("red", "green", "blue", "purple"):
         A.clear()
         A.stage()

@@ -19,6 +19,28 @@ namespace SnackJam.Game
         public static TimeSpan WeekLeft => Monday.AddDays((WeekId + 1) * 7) - DateTime.Now;
         public static int Get(string key) => PlayerPrefs.GetInt(key);
         public static void Max(string key, int n) { if (n > PlayerPrefs.GetInt(key)) PlayerPrefs.SetInt(key, n); }
+        /// <summary>Festival track stops (SJ-14): each pays once a week when this week's orders reach it.</summary>
+        public static readonly (int at, Rewards.Prize prize)[] FestPrizes =
+        {
+            (25, new Rewards.Prize(Rewards.Kind.Coins, 50)), (50, new Rewards.Prize(Rewards.Kind.Coins, 100)),
+            (75, new Rewards.Prize(Rewards.Kind.Crate, 1)), (100, new Rewards.Prize(Rewards.Kind.Coins, 300)),
+        };
+        public const string FestPaid = "snackjam.fest.paid"; // week * 1000 + the last stop paid
+
+        /// <summary>Pays every stop reached and not yet paid this week; returns the highest one paid now, if any.</summary>
+        public static (int at, Rewards.Prize prize)? PayFestival()
+        {
+            var v = PlayerPrefs.GetInt(FestPaid);
+            var paid = v / 1000 == WeekId ? v % 1000 : 0;
+            (int, Rewards.Prize)? got = null;
+            foreach (var (at, prize) in FestPrizes)
+                if (at > paid && ThisWeek >= at) { Rewards.Grant(prize, "festival"); got = (at, prize); paid = at; }
+            if (got == null) return null;
+            PlayerPrefs.SetInt(FestPaid, WeekId * 1000 + paid);
+            PlayerPrefs.Save();
+            return got;
+        }
+
         public static void Add(string key, int n = 1)
         {
             if (key == Dishes) { PlayerPrefs.SetInt(WeekDishes, ThisWeek + n); PlayerPrefs.SetInt(WeekKey, WeekId); }
@@ -79,6 +101,7 @@ namespace SnackJam.Game
         public bool Open => screens.Any(s => s.style.display == DisplayStyle.Flex);
         public bool IntroOpen => intro.style.display == DisplayStyle.Flex;
         public int LevelId => g.LevelId;
+        public bool IsDaily => g.IsDaily;
         public float Shift => shift;
         public World World => g.Controller.Level.World;
 
@@ -92,6 +115,7 @@ namespace SnackJam.Game
                 else chapters.Add((w, id, id));
             }
             Trails.EarnWorlds(WorldDone); // saves from before world trails existed get theirs
+            Daily.Ready(DateTime.Today, WorldDone); // start building today's puzzle now: it takes a few seconds on a phone
 
             // ---------- Shell: one page at a time, the shared header and tab bar on top ----------
             shell = Screen(root, "shell");
@@ -477,9 +501,11 @@ namespace SnackJam.Game
             trailView.style.display = DisplayStyle.None;
             foreach (var (k, p) in pages) p.style.display = k == name ? DisplayStyle.Flex : DisplayStyle.None;
             foreach (var (k, t) in tabs) t.EnableInClassList("on", k == name);
-            if (name is "Shop" or "Garage" or "Festival") // warm paper for the store pages (canvas 61, 63), flat grey for the event
+            var store = name is "Shop" or "Garage" or "Festival";
+            shell.EnableInClassList("store", store); // SJ-42: a mid lavender so the white cards stand out (was pale paper / grey)
+            if (store)
             {
-                shell.style.backgroundImage = name == "Festival" ? new StyleBackground(StyleKeyword.None) : new StyleBackground(Resources.Load<Texture2D>("UI/bg_warm"));
+                shell.style.backgroundImage = new StyleBackground(StyleKeyword.None);
                 shell.RemoveFromClassList("dark");
             }
             else Sky(shell, Here);
@@ -514,15 +540,45 @@ namespace SnackJam.Game
             else Icon(box, icon, "tinticon");
         }
 
+        /// <summary>Puzzle of the day (canvas 73): the day streak, the next milestone, and Play once the level is built.</summary>
+        void PuzzleCard(VisualElement parent)
+        {
+            var c = Add(parent, "row puzzlecard");
+            var t = Add(c, "grow");
+            Text(t, "PUZZLE OF THE DAY", "lbl puzzlekick");
+            var streak = Daily.Streak(DateTime.Today);
+            Text(t, streak > 0 ? $"{streak}-day streak" : "Start a streak", "puzzletitle");
+            var next = Daily.Milestones.FirstOrDefault(m => m.days > streak);
+            Text(t, (next.days > 0 ? $"{next.days} days: {Look(next.prize).name}" : "Every milestone reached") + (Daily.Best > 1 ? $" · best {Daily.Best}" : ""), "puzzlesub");
+            if (Daily.SolvedToday(DateTime.Today)) { Text(c, "Solved", "sbtn free puzzlebtn"); return; }
+            var b = Text(c, "", "sbtn claim puzzlebtn");
+            void Refresh()
+            {
+                var ready = Daily.Ready(DateTime.Today, WorldDone) != null;
+                b.text = ready ? $"Play · +{Daily.Coins}" : "Getting ready…";
+                b.EnableInClassList("off", !ready);
+            }
+            Refresh();
+            b.schedule.Execute(Refresh).Every(300);
+            b.OnTap(_ =>
+            {
+                var lv = Daily.Ready(DateTime.Today, WorldDone);
+                if (lv == null) return;
+                dailyView.style.display = DisplayStyle.None;
+                g.PlayDaily(lv);
+            });
+        }
+
         public void ShowDaily()
         {
             dailySheet.Clear();
             CloseX(dailySheet, () => dailyView.style.display = DisplayStyle.None);
-            Text(dailySheet, "A TREAT FOR EVERY DAY YOU PLAY", "lbl orange");
-            Text(dailySheet, "Daily treats", "sheettitle dailytitle");
+            Text(dailySheet, "COME BACK EVERY DAY", "lbl orange");
+            Text(dailySheet, "Daily", "sheettitle dailytitle");
+            PuzzleCard(dailySheet);
             var open = Rewards.CanClaim(DateTime.Today);
             var today = Rewards.Day; // the day the next claim pays
-            Text(dailySheet, $"Day {(open ? today + 1 : (today + 6) % 7 + 1)} of 7", "dailysub");
+            Text(dailySheet, $"Treats · day {(open ? today + 1 : (today + 6) % 7 + 1)} of 7", "dailysub");
             var grid = Add(dailySheet, "row dailygrid");
             for (var i = 0; i < Rewards.Calendar.Length; i++)
             {
@@ -1046,12 +1102,14 @@ namespace SnackJam.Game
         {
             var f = festFrame;
             f.Clear();
+            var paid = Stats.PayFestival(); // stops reached since the last win
+            coins.text = $"{g.TotalTips:N0}";
             var week = Stats.ThisWeek;
             var banner = Add(f, "card banner");
             foreach (var (c, cls) in new[] { ("red", "bd1"), ("yellow", "bd2"), ("blue", "bd3") }) Art(banner, DishArt(c, Levels.WorldOf(g.Best)), $"bannerdish {cls}");
             Text(banner, "THIS WEEK", "lbl light");
             Text(banner, Here.Feast, "bannertitle");
-            Text(banner, "Serve orders in any level. Most served wins.", "bannertext");
+            Text(banner, "Serve orders in any level. Prizes at 25, 50, 75 and 100.", "bannertext");
             Text(banner, Left(Stats.WeekLeft), "bannerchip");
             var orders = Add(f, "card ordercard");
             var oh = Add(orders, "row");
@@ -1072,6 +1130,7 @@ namespace SnackJam.Game
                 else Icon(box, ic, $"stopicon s-{ic}");
                 Text(stop, $"{x}", "stoplabel");
             }
+            if (paid is { } p) Text(orders, $"Prize collected for {p.at} orders!", "festpaid");
             // Friends need accounts, which don't exist yet: your own row is real, the others wait as empty places.
             var leader = Add(f, "card leader");
             Text(leader, "FRIENDS AND NEARBY", "lbl pad");
@@ -1175,7 +1234,9 @@ namespace SnackJam.Game
             Text(sheet, $"Level {lv.Id}", "sheettitle");
             var tw = Add(sheet, "row twist");
             var pic = Add(tw, "twistart");
-            Art(pic, lv.World == World.Snow ? "art_truck_blue" : "art_truck_red", "twisttruck");
+            var snow = lv.World == World.Snow;
+            Art(pic, snow ? "art_truck_blue_plain" : "art_truck_red_plain", "twisttruck");
+            Add(pic, "twistdish").style.backgroundImage = BoardView.DishIcon(snow ? Dish.Blue : Dish.Red); // SJ-40: this world's dish on the roof
             if (lv.World == World.Snow && isNew) { Add(pic, "twistveil"); Text(pic, "2", "twistnum"); }
             if (lv.World == World.Canyon && isNew) { Add(pic, "twistshackle"); Add(Add(pic, "twistlock"), "twisthole"); }
             if (lv.World == World.Blossom && isNew) { Add(pic, "twistloop"); Add(pic, "twistloop right"); Add(pic, "twistknot"); }
@@ -1193,6 +1254,13 @@ namespace SnackJam.Game
                 var s = Add(stats, "fact");
                 Text(s, $"{v}", "factval");
                 Text(s, k, "factkey");
+            }
+            var wins = Daily.Wins; // win streak (canvas 73): what the next wins pay
+            if (wins > 0)
+            {
+                var ws = Add(sheet, "winstreak");
+                Text(ws, $"{wins} {(wins == 1 ? "win" : "wins")} in a row", "winstreaktitle");
+                Text(ws, wins < 3 ? $"{3 - wins} more for a free Hint · a loss resets" : $"{5 - wins} more for a free Extra bay · a loss resets", "winstreaksub");
             }
             Big(sheet, "Play", Hide);
             Show(intro);

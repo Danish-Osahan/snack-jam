@@ -298,7 +298,7 @@ namespace SnackJam.Game
         {
             Time.timeScale = on ? 0 : 1;
             paused.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
-            pauseLevel.text = $"LEVEL {Menus.LevelId}";
+            pauseLevel.text = Menus.IsDaily ? "DAILY PUZZLE" : $"LEVEL {Menus.LevelId}";
         }
 
         /// <summary>True when a screen point (pixels, origin bottom-left) is on a HUD control, so taps there skip the board.</summary>
@@ -320,7 +320,7 @@ namespace SnackJam.Game
             mb.style.scale = new Scale(Vector3.one * (!moodLost && mt < 0.3f ? 1 + Mathf.Sin(mt / 0.3f * Mathf.PI) * 0.12f : 1));
             if (moodLost && mt > 0.8f) mb.RemoveFromClassList("sad");
             var c = g.Controller;
-            level.text = $"Level {g.LevelId}";
+            level.text = g.IsDaily ? "Daily puzzle" : $"Level {g.LevelId}";
             // The level's tip (a new rule or twist) until the first truck has left.
             var t0 = c.Level.Tutorial;
             // A toast over the queue: shown for 5 s per level, then fades so the crowd is visible.
@@ -611,7 +611,7 @@ namespace SnackJam.Game
                 {
                     shade.style.backgroundImage = Resources.Load<Texture2D>($"UI/sky_{Menus.Worlds[Menus.World].Key}");
                     shade.EnableInClassList("dark", Menus.World == World.Night);
-                    sub.text = $"LEVEL {g.LevelId} CLEARED";
+                    sub.text = g.IsDaily ? "DAILY PUZZLE SOLVED" : $"LEVEL {g.LevelId} CLEARED";
                     var banked = Rewards.WinCoins(g.Crowd.Tips + g.ChainBonus); // what the win banked, set bonus included
                     statTips.text = $"+{banked + (g.Doubled ? g.Crowd.Tips : 0)}";
                     setTag.style.display = banked > g.Crowd.Tips + g.ChainBonus ? DisplayStyle.Flex : DisplayStyle.None;
@@ -632,7 +632,7 @@ namespace SnackJam.Game
                     var crates = g.CrateProgress; // after this win: 0 means the crate just filled
                     crateText.text = Rewards.Crates > 0 ? "Open!" : $"{crates}/3";
                     crateFill.style.width = Length.Percent(Rewards.Crates > 0 ? 100 : 100f * crates / 3);
-                    nextSub.text = g.HasNextLevel ? $"Next: Level {g.LevelId + 1}" : "Play again";
+                    nextSub.text = g.IsDaily ? "Back to the journey" : g.HasNextLevel ? $"Next: Level {g.LevelId + 1}" : "Play again";
                     if (dishRow.childCount == 0) // chain medals (canvas 67): bronze, silver, gold; NEW on the ones this win earned
                     {
                         var targets = g.Targets;
